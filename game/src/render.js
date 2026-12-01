@@ -1,141 +1,157 @@
-// Drawing only: the world's state and the current screen in, pixels out. The 1280x720 playfield
+// Drawing only: the garden's state and the current screen in, pixels out. The 1280x720 garden
 // is scaled to fit the window and centred, the margin filled with the backdrop colour. Flat
 // rectangles and circles, canvas text for the HUD and the panels. Text that holds a number is
 // rebuilt only when the number changes, so a frame allocates nothing.
-import { FIELD, FONT, LIVES, PALETTE } from './config.js';
-import { KIND_COIN } from './world.js';
-
-export const SCREEN_TITLE = 'title';
-export const SCREEN_PLAY = 'play';
-export const SCREEN_PAUSED = 'paused';
-export const SCREEN_OVER = 'over';
-
-/** The panel's width; its height grows with its lines: room for the title, the lines and the prompt. */
-const PANEL = { width: 600, top: 134, line: 34, bottom: 70 };
-const LIFE_SIZE = 20;
-const LIFE_GAP = 8;
-
-function cachedLabel(prefix) {
-  let value = -1;
-  let text = '';
-  return function label(next) {
-    if (next !== value) {
-      value = next;
-      text = prefix + next;
-    }
-    return text;
-  };
-}
+import { BEDS, CROPS, FIELD, FONT, PALETTE, SEASONS, SEASON_DAYS } from './config.js';
+import { STAGE_FLOWER, STAGE_LEAF, STAGE_MATURE, STAGE_SPROUT, STAGE_VEGETATE } from './garden.js';
 
 export function createRenderer(canvas) {
-  const context = canvas.getContext('2d');
-  const view = { scale: 1, x: 0, y: 0 };
-  const scoreLabel = cachedLabel('Score ');
-  const levelLabel = cachedLabel('Level ');
-  const finalLabel = cachedLabel('Score ');
-  const bestLabel = cachedLabel('Best ');
+  const ctx = canvas.getContext('2d');
+  let lastStatus = '';
 
-  function resize() {
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(window.innerWidth * ratio);
-    const height = Math.round(window.innerHeight * ratio);
-    canvas.width = width;
-    canvas.height = height;
-    view.scale = Math.min(width / FIELD.width, height / FIELD.height);
-    view.x = (width - FIELD.width * view.scale) / 2;
-    view.y = (height - FIELD.height * view.scale) / 2;
+  function clear() {
+    ctx.fillStyle = PALETTE.sky;
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   }
 
-  const fonts = new Map();
-  function text(value, x, y, size, color, align) {
-    if (!fonts.has(size)) fonts.set(size, `${size}px ${FONT}`);
-    context.font = fonts.get(size);
-    context.fillStyle = color;
-    context.textAlign = align;
-    context.fillText(value, x, y);
+  function drawSoil() {
+    ctx.fillStyle = PALETTE.soil;
+    ctx.fillRect(0, 560, FIELD.width, FIELD.height - 560);
+    ctx.fillStyle = PALETTE.leafDark;
+    for (let x = 0; x < FIELD.width; x += 40) {
+      ctx.fillRect(x, 560, 20, 6);
+    }
   }
 
-  function drawField(state) {
-    context.fillStyle = PALETTE.sky;
-    context.fillRect(0, 0, FIELD.width, FIELD.height);
-    context.fillStyle = PALETTE.ground;
-    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
-
-    const items = state.items;
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      if (item.kind === KIND_COIN) {
-        context.fillStyle = PALETTE.coin;
-        context.beginPath();
-        context.arc(item.x + item.width / 2, item.y + item.height / 2, item.width / 2, 0, Math.PI * 2);
-        context.fill();
-      } else {
-        context.fillStyle = PALETTE.block;
-        context.fillRect(item.x, item.y, item.width, item.height);
+  function drawBeds(garden) {
+    for (let i = 0; i < BEDS.length; i++) {
+      const bed = BEDS[i];
+      const selected = i === garden.selectedBed;
+      ctx.fillStyle = selected ? PALETTE.gold : PALETTE.bed;
+      ctx.fillRect(bed.x - 4, bed.y - 4, bed.w + 8, bed.h + 8);
+      ctx.fillStyle = bed.moisture > 0.35 ? PALETTE.soilWet : PALETTE.soil;
+      ctx.fillRect(bed.x, bed.y, bed.w, bed.h);
+      if (selected) {
+        ctx.strokeStyle = PALETTE.text;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bed.x, bed.y, bed.w, bed.h);
       }
-    }
-
-    const player = state.player;
-    // Blink while invulnerable after a hit: hidden on every other tenth of a second.
-    if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
-      context.fillStyle = PALETTE.player;
-      context.fillRect(player.x, player.y, player.width, player.height);
+      if (garden.beds[i].crop) drawCrop(garden.beds[i]);
     }
   }
 
-  function drawHud(state) {
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 20, 28, PALETTE.text, 'left');
-    text(levelLabel(state.level), FIELD.width / 2, 20, 28, PALETTE.text, 'center');
-    const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
-    text('Lives', firstLife - 12, 20, 28, PALETTE.text, 'right');
-    for (let life = 0; life < LIVES; life += 1) {
-      context.fillStyle = life < state.lives ? PALETTE.player : PALETTE.ground;
-      context.fillRect(firstLife + life * (LIFE_SIZE + LIFE_GAP), 24, LIFE_SIZE, LIFE_SIZE);
-    }
-  }
-
-  function drawPanel(title, lines, prompt) {
-    const height = PANEL.top + lines.length * PANEL.line + PANEL.bottom;
-    const x = (FIELD.width - PANEL.width) / 2;
-    const y = (FIELD.height - height) / 2;
-    context.fillStyle = PALETTE.panel;
-    context.fillRect(x, y, PANEL.width, height);
-    context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 78, 48, PALETTE.text, 'center');
-    for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 22, PALETTE.muted, 'center');
-    }
-    text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.coin, 'center');
-  }
-
-  const TITLE_LINES = ['Dodge the red blocks. Catch the gold coins.', 'Move with ← → or A D.  Pause with P.', ''];
-  const PAUSED_LINES = ['The blocks will wait for you.'];
-  const OVER_LINES = ['', ''];
-
-  /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
-  function draw(state, screen, best) {
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.fillStyle = PALETTE.backdrop;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-    drawField(state);
-    if (screen === SCREEN_TITLE) {
-      TITLE_LINES[2] = bestLabel(best);
-      drawPanel('Block Dodger', TITLE_LINES, 'Press Space or click to start');
+  function drawCrop(bed) {
+    const crop = CROPS[bed.crop];
+    const cx = bed.x + bed.w / 2;
+    const cy = bed.y + bed.h / 2;
+    if (bed.stage === STAGE_SPROUT) {
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.fillRect(cx - 3, cy + 8, 6, 14);
       return;
     }
-    drawHud(state);
-    if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
-    else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = bestLabel(best);
-      drawPanel('Game over', OVER_LINES, 'Press Space or click to play again');
+    if (bed.stage === STAGE_LEAF) {
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 4, 18, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (bed.stage === STAGE_VEGETATE) {
+      ctx.fillStyle = PALETTE.leafDark;
+      ctx.fillRect(cx - 4, cy - 18, 8, 40);
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 10, 26, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (bed.stage === STAGE_MATURE) {
+      ctx.fillStyle = crop.colour;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 6, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.fillRect(cx - 3, cy + 8, 6, 16);
+      return;
+    }
+    ctx.fillStyle = PALETTE.gold;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 6, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawHud(garden) {
+    ctx.fillStyle = PALETTE.panel;
+    ctx.fillRect(0, 0, FIELD.width, 96);
+    ctx.strokeStyle = PALETTE.panelLine;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, FIELD.width - 2, 94);
+
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = FONT;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Hearthfield', 24, 28);
+    ctx.fillText(SEASONS[garden.seasonIndex] + '  day ' + garden.day + '/' + SEASON_DAYS, 24, 62);
+
+    ctx.fillText('Gold ' + garden.gold, 240, 28);
+    ctx.fillText('Water ' + garden.waterCans, 240, 62);
+
+    let x = 400;
+    for (const crop of Object.keys(CROPS)) {
+      ctx.fillStyle = CROPS[crop].colour;
+      ctx.fillRect(x, 18, 14, 14);
+      ctx.fillStyle = PALETTE.text;
+      ctx.fillText(CROPS[crop].name + ' seeds ' + garden.seeds[crop], x + 22, 28);
+      ctx.fillText('harvest ' + garden.harvest[crop], x + 22, 62);
+      x += 170;
+    }
+
+    ctx.fillStyle = PALETTE.water;
+    ctx.fillRect(FIELD.width - 220, 18, 18, 18);
+    ctx.fillStyle = PALETTE.text;
+    ctx.fillText('Watering can in hand', FIELD.width - 192, 28);
+    ctx.fillText('Q seed  W water  E harvest  X end day  S sell', FIELD.width - 220, 62);
+  }
+
+  function drawCalendar(garden) {
+    const y = 624;
+    ctx.fillStyle = PALETTE.panel;
+    ctx.fillRect(24, y, FIELD.width - 48, 64);
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = FONT;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Season calendar', 44, y + 20);
+    const names = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    for (let i = 0; i < 7; i++) {
+      const day = ((garden.day - 1 + i) % 7) + 1;
+      const cx = 120 + i * 60;
+      ctx.strokeStyle = day === garden.day ? PALETTE.gold : PALETTE.panelLine;
+      ctx.strokeRect(cx, y + 12, 44, 40);
+      ctx.fillStyle = day === garden.day ? PALETTE.gold : PALETTE.text;
+      ctx.fillText(names[i] + ' ' + day, cx + 6, y + 32);
     }
   }
 
-  resize();
-  window.addEventListener('resize', resize);
+  function drawMessage(garden) {
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = FONT;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(garden.message, 24, 120);
+  }
+
+  function draw(garden) {
+    clear();
+    drawSoil();
+    drawBeds(garden);
+    drawCalendar(garden);
+    drawHud(garden);
+    drawMessage(garden);
+    const status = garden.over ? 'Year complete' : 'Day ' + garden.day + ' ' + SEASONS[garden.seasonIndex];
+    if (status !== lastStatus) {
+      lastStatus = status;
+      document.getElementById('status').textContent = status;
+    }
+  }
+
   return { draw };
 }
