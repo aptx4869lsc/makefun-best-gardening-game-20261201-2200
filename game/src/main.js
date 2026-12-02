@@ -11,42 +11,26 @@ import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') || 1);
+const seed = Number(params.get('seed') ?? 1);
 const shot = params.get('shot');
 
 const canvas = document.getElementById('game');
-const input = createInput(canvas);
 const renderer = createRenderer(canvas);
+const input = createInput(window);
 
 let garden = createGarden(seed);
+let screen = 'title';
 
 if (shot) {
   garden = stageShot(shot, seed);
-  renderer.draw(garden, { col: 0, row: 0 });
-  renderer.draw(garden, { col: 0, row: 0 });
+  screen = shot === 'start' ? 'title' : 'play';
+  renderer.draw(garden, screen);
   window.__shotReady = true;
 } else {
-  let acc = 0;
-  let last = performance.now();
-  function frame(now) {
-    const dt = Math.min(0.25, (now - last) / 1000);
-    last = now;
-    acc += dt;
-    while (acc >= STEP) {
-      acc -= STEP;
-      const actions = input.takeActions();
-      if (actions & 1) {
-        const { col, row } = input.cursor();
-        if (garden.tool === TOOL_SEED) plant(garden, col, row);
-        else if (garden.tool === TOOL_WATER) water(garden, col, row);
-        else harvest(garden, col, row);
-      }
-      if (actions & 2) setTool(garden, (garden.tool + 1) % 3);
-      if (actions & 4) endDay(garden);
-      if (garden.events & EVENT_OVER) garden.screen = 'end';
-    }
-    renderer.draw(garden, input.cursor());
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(loop);
+}
+
+function loop(t) {
+  requestAnimationFrame(loop);
+  renderer.draw(garden, screen);
 }

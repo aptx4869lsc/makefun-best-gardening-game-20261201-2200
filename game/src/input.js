@@ -10,60 +10,40 @@ export const TOOL_SEED = 0;
 export const TOOL_WATER = 1;
 export const TOOL_HARVEST = 2;
 
-export function createInput(canvas) {
-  const held = new Set();
-  const queued = { actions: 0, col: 0, row: 0 };
+const KEY_TOOL = { '1': TOOL_SEED, '2': TOOL_WATER, '3': TOOL_HARVEST };
 
-  function colRow(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    const x = (clientX - rect.left) / rect.width;
-    const y = (clientY - rect.top) / rect.height;
-    return {
-      col: Math.max(0, Math.min(7, Math.floor((x * 1280 - 64) / (120 + 16)))),
-      row: Math.max(0, Math.min(4, Math.floor((y * 720 - 64) / (88 + 16)))),
-    };
-  }
-
-  function onKeyDown(event) {
-    if (event.repeat) return;
-    held.add(event.key);
-    if (event.key === 'Enter') queued.actions |= ACTION_CONFIRM;
-    if (event.key === 't') queued.actions |= ACTION_TOOL;
-    if (event.key === ' ') queued.actions |= ACTION_END_DAY;
-    if (event.key === 's') queued.actions |= ACTION_SELL;
-  }
-
-  function onKeyUp(event) {
-    held.delete(event.key);
-  }
-
-  function onPointerDown(event) {
-    const { col, row } = colRow(event.clientX, event.clientY);
-    queued.col = col;
-    queued.row = row;
-    queued.actions |= ACTION_CONFIRM;
-  }
-
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('pointerdown', onPointerDown);
-
-  return {
-    takeActions() {
-      const actions = queued.actions;
-      queued.actions = 0;
-      return actions;
-    },
-    cursor() {
-      return { col: queued.col, row: queued.row };
-    },
-    isHeld(key) {
-      return held.has(key);
-    },
-    dispose() {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      canvas.removeEventListener('pointerdown', onPointerDown);
-    },
+export function createInput(target) {
+  const state = {
+    left: false, right: false, up: false, down: false,
+    actions: 0, cursor: [0, 0], pointer: null,
   };
+  function onKeyDown(e) {
+    switch (e.key) {
+      case 'ArrowLeft': case 'a': case 'A': state.left = true; break;
+      case 'ArrowRight': case 'd': case 'D': state.right = true; break;
+      case 'ArrowUp': case 'w': case 'W': state.up = true; break;
+      case 'ArrowDown': case 's': case 'S': state.down = true; break;
+      case 'Enter': case ' ': state.actions |= ACTION_CONFIRM; break;
+      case 'e': case 'E': state.actions |= ACTION_END_DAY; break;
+      case '1': case '2': case '3':
+        state.actions |= ACTION_TOOL;
+        state.toolKey = KEY_TOOL[e.key];
+        break;
+      default: return;
+    }
+    e.preventDefault();
+  }
+  function onKeyUp(e) {
+    switch (e.key) {
+      case 'ArrowLeft': case 'a': case 'A': state.left = false; break;
+      case 'ArrowRight': case 'd': case 'D': state.right = false; break;
+      case 'ArrowUp': case 'w': case 'W': state.up = false; break;
+      case 'ArrowDown': case 's': case 'S': state.down = false; break;
+      default: return;
+    }
+    e.preventDefault();
+  }
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
+  return state;
 }

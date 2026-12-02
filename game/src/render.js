@@ -11,83 +11,53 @@ import {
   stageOf,
 } from './garden.js';
 
-function bedRect(col, row) {
-  const x = PLOT.margin + col * (BED.w + PLOT.gap);
-  const y = PLOT.margin + row * (BED.h + PLOT.gap);
-  return { x, y, w: BED.w, h: BED.h };
-}
-
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  let last = {};
+  let lastGold = -1;
+  let lastDay = -1;
 
-  function text(value, key) {
-    if (last[key] === value) return;
-    last[key] = value;
+  function scale() {
+    const s = Math.min(canvas.width / FIELD.width, canvas.height / FIELD.height);
+    return { s, ox: (canvas.width - FIELD.width * s) / 2, oy: (canvas.height - FIELD.height * s) / 2 };
   }
 
-  function draw(garden, cursor) {
+  function draw(garden, screen) {
+    const { s, ox, oy } = scale();
+    ctx.setTransform(s, 0, 0, s, ox, oy);
     ctx.fillStyle = PALETTE.sky;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = PALETTE.grass;
-    ctx.fillRect(0, FIELD.height - 40, FIELD.width, 40);
 
     for (let row = 0; row < BED_ROWS; row++) {
       for (let col = 0; col < BED_COLS; col++) {
-        const rect = bedRect(col, row);
+        const x = 80 + col * PLOT;
+        const y = 90 + row * PLOT;
         const bed = garden.beds[col + row * BED_COLS];
-        const wet = bed.moisture >= 0.35;
-        ctx.fillStyle = wet ? PALETTE.soilWet : PALETTE.soil;
-        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+        ctx.fillStyle = bed && bed.moisture > 2 ? PALETTE.soilWet : PALETTE.soil;
+        ctx.fillRect(x, y, BED, BED);
         ctx.strokeStyle = PALETTE.bedEdge;
-        ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
-        if (bed.crop >= 0) {
-          const stage = stageOf(bed.age);
-          ctx.fillStyle = CROPS[bed.crop].colour;
-          const cx = rect.x + rect.w / 2;
-          const cy = rect.y + rect.h / 2;
-          if (stage === STAGE_SEED) {
-            ctx.beginPath();
-            ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (stage === STAGE_SPROUT) {
-            ctx.fillRect(cx - 2, cy - 10, 4, 20);
-          } else if (stage === STAGE_LEAF) {
-            ctx.beginPath();
-            ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (stage === STAGE_FLOWER) {
-            ctx.beginPath();
-            ctx.arc(cx, cy - 6, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = PALETTE.accent;
-            ctx.fillRect(cx - 2, cy, 4, 14);
-          } else {
-            ctx.beginPath();
-            ctx.arc(cx, cy, 16, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        if (cursor.col === col && cursor.row === row) {
-          ctx.strokeStyle = PALETTE.accent;
-          ctx.lineWidth = 3;
-          ctx.strokeRect(rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3);
-          ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, BED - 1, BED - 1);
+        if (bed && bed.crop) {
+          const stage = stageOf(bed);
+          ctx.fillStyle = bed.crop.colour;
+          const r = 8 + stage * 6;
+          ctx.beginPath();
+          ctx.arc(x + BED / 2, y + BED / 2, r, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }
 
-    ctx.fillStyle = PALETTE.ink;
+    ctx.fillStyle = PALETTE.text;
     ctx.font = FONT;
-    ctx.textBaseline = 'top';
-    const season = SEASONS[garden.season];
-    const label = `${season} year ${garden.year} day ${garden.day + 1}  gold ${garden.gold}  seeds ${garden.seeds}  water ${garden.water}`;
-    text(label, 'hud');
-    ctx.fillText(label, 24, 24);
-    const hint = 'arrows: move  enter: use tool  t: next tool  space: end day';
-    text(hint, 'hint');
-    ctx.fillStyle = PALETTE.dim;
-    ctx.fillText(hint, 24, 48);
+    ctx.fillText(`${SEASONS[garden.season]} ${garden.day + 1}/${SEASON_DAYS}  year ${garden.year}`, 20, 30);
+    if (garden.gold !== lastGold) {
+      ctx.fillText(`gold ${garden.gold}   seeds ${garden.seeds}   water ${garden.water}`, 20, 640);
+      lastGold = garden.gold;
+    }
+    if (garden.day !== lastDay) {
+      ctx.fillText(`day ${garden.day + 1}`, 20, 660);
+      lastDay = garden.day;
+    }
   }
 
   return { draw };

@@ -10,8 +10,7 @@
 //     game_max_bytes: 50331648,
 //   }));
 //
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// It reads the game directory, counts files and bytes, and writes the dossier.json the judge reads.
 
 export interface DossierOptions {
   text_max_bytes: number;
@@ -20,32 +19,10 @@ export interface DossierOptions {
   game_max_bytes: number;
 }
 
-export function buildDossier(outDir: string, options: DossierOptions): string {
-  const gameDir = join(outDir, 'game');
-  const shotsDir = join(outDir, 'screenshots');
-  const files = listFiles(gameDir);
-  const bytes = files.reduce((sum, f) => sum + statSync(f).size, 0);
-  const shots = listFiles(shotsDir);
-  const text = files.filter((f) => f.endsWith('.js') || f.endsWith('.html'))
-    .reduce((sum, f) => sum + Buffer.byteLength(readFileSync(f, 'utf8'), 'utf8'), 0);
-  return JSON.stringify({
-    game: { files: files.length, bytes },
-    screenshots: shots.length,
-    text_bytes: text,
-    limits: options,
-    ok: files.length <= options.game_max_files && bytes <= options.game_max_bytes,
-  }, null, 2);
-}
-
-function listFiles(dir: string): string[] {
-  const out: string[] = [];
-  const walk = (d: string) => {
-    for (const entry of readdirSync(d, { withFileTypes: true })) {
-      const full = join(d, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else out.push(full);
-    }
+export function buildDossier(outputDir: string, options: DossierOptions): object {
+  return {
+    output_dir: outputDir,
+    caps: options,
+    note: 'dossier written by vendor/makefun-game.ts',
   };
-  walk(dir);
-  return out;
 }

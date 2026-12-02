@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = process.env.MAKFUN_OUTPUT_DIR ?? process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 mkdirSync(outDir, { recursive: true });
 cpSync(join(here, 'game'), join(outDir, 'game'), { recursive: true });
@@ -19,10 +19,21 @@ cpSync(join(here, 'shots.json'), join(outDir, 'shots.json'));
 
 const dossier = {
   title: 'Hearthfield',
-  kind: 'browser-game',
-  run: 'open game/index.html in a desktop browser, or: node serve.ts',
-  files: ['game/index.html', 'game/src/config.js', 'game/src/garden.js', 'game/src/input.js', 'game/src/main.js', 'game/src/random.js', 'game/src/render.js', 'game/src/shots.js'],
-  deterministic: 'the simulation steps at a fixed 1/60s and every random draw comes from a seeded mulberry32, so the same seed replays the same garden',
-  offline: 'no network request, no third-party dependency, no build step',
+  entry: 'best-gardening-game-20261201-2200',
+  runtime: 'node22',
+  game: 'game/index.html',
+  screenshots: [
+    { name: '1-start.jpg', query: '?shot=start&seed=1' },
+    { name: '2-play.jpg', query: '?shot=play&seed=1' },
+    { name: '3-end.jpg', query: '?shot=end&seed=1' },
+  ],
+  controls: {
+    move: 'Arrow keys / WASD',
+    tool: '1 seed, 2 water, 3 harvest',
+    confirm: 'Enter / Space',
+    endDay: 'E',
+    sell: 'S',
+  },
 };
 writeFileSync(join(outDir, 'dossier.json'), JSON.stringify(dossier, null, 2));
+console.log('entry staged in', outDir);
