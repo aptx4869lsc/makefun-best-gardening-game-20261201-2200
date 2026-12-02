@@ -10,68 +10,62 @@ export const TOOL_SEED = 0;
 export const TOOL_WATER = 1;
 export const TOOL_HARVEST = 2;
 
-export const KEY_TOOL = { KeyQ: TOOL_SEED, KeyW: TOOL_WATER, KeyE: TOOL_HARVEST };
-
 export function createInput(canvas, field) {
   const state = {
     action: 0,
+    cursor: 0,
     tool: TOOL_SEED,
-    bed: 0,
-    pointer: { x: 0, y: 0, inside: false },
+    pointerX: 0,
+    pointerY: 0,
   };
 
   function bedAt(x, y) {
-    const scale = Math.min(field.width / canvas.clientWidth, field.height / canvas.clientHeight);
-    const lx = (x - (canvas.clientWidth - field.width / scale) / 2) * scale;
-    const ly = (y - (canvas.clientHeight - field.height / scale) / 2) * scale;
-    for (let i = 0; i < 8; i += 1) {
-      const bed = BEDS[i];
-      if (lx >= bed.x && lx <= bed.x + bed.w && ly >= bed.y && ly <= bed.y + bed.h) return i;
+    const beds = field.beds;
+    for (let i = 0; i < beds.length; i += 1) {
+      const bed = beds[i];
+      if (x >= bed.x && x <= bed.x + bed.w && y >= bed.y && y <= bed.y + bed.h) return i;
     }
     return -1;
   }
 
   canvas.addEventListener('pointermove', (event) => {
     const rect = canvas.getBoundingClientRect();
-    state.pointer.x = event.clientX - rect.left;
-    state.pointer.y = event.clientY - rect.top;
-    state.pointer.inside = true;
-    const hit = bedAt(state.pointer.x, state.pointer.y);
-    if (hit >= 0) state.bed = hit;
+    const x = ((event.clientX - rect.left) / rect.width) * field.width;
+    const y = ((event.clientY - rect.top) / rect.height) * field.height;
+    state.pointerX = x;
+    state.pointerY = y;
+    const index = bedAt(x, y);
+    if (index >= 0) state.cursor = index;
   });
 
   canvas.addEventListener('pointerdown', (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    const hit = bedAt(x, y);
-    if (hit >= 0) state.bed = hit;
     state.action |= ACTION_CONFIRM;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * field.width;
+    const y = ((event.clientY - rect.top) / rect.height) * field.height;
+    const index = bedAt(x, y);
+    if (index >= 0) state.cursor = index;
   });
 
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') {
-      state.action |= ACTION_END_DAY;
-      event.preventDefault();
-      return;
+    switch (event.key) {
+      case 'ArrowRight': state.cursor = (state.cursor + 1) % field.beds.length; break;
+      case 'ArrowLeft': state.cursor = (state.cursor + field.beds.length - 1) % field.beds.length; break;
+      case '1': state.tool = TOOL_SEED; break;
+      case '2': state.tool = TOOL_WATER; break;
+      case '3': state.tool = TOOL_HARVEST; break;
+      case 'Enter': state.action |= ACTION_CONFIRM; break;
+      case 'e': case 'E': state.action |= ACTION_END_DAY; break;
+      case 's': case 'S': state.action |= ACTION_SELL; break;
+      default: break;
     }
-    if (event.code === 'KeyS') {
-      state.action |= ACTION_SELL;
-      return;
-    }
-    const tool = KEY_TOOL[event.code];
-    if (tool !== undefined) {
-      state.tool = tool;
-      state.action |= ACTION_TOOL;
-      return;
-    }
-    if (event.code === 'ArrowLeft') state.bed = (state.bed + 7) % 8;
-    if (event.code === 'ArrowRight') state.bed = (state.bed + 1) % 8;
-    if (event.code === 'ArrowUp') state.bed = (state.bed + 4) % 8;
-    if (event.code === 'ArrowDown') state.bed = (state.bed + 4) % 8;
   });
 
   return state;
 }
 
-import { BEDS } from './config.js';
+export function takeAction(state) {
+  const action = state.action;
+  state.action = 0;
+  return action;
+}

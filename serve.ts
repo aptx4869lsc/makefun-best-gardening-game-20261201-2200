@@ -17,28 +17,31 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.json': 'application/json; charset=utf-8',
+  '.ico': 'image/x-icon',
 };
 
 createServer((request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname));
-  const file = resolve(root, '.' + path);
-  if (!file.startsWith(root + sep) && file !== root) {
+  const path = normalize(join(root, decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname))));
+  if (!path.startsWith(root + sep) && path !== root) {
     response.writeHead(403).end('forbidden');
     return;
   }
   try {
-    const stats = statSync(file);
-    if (!stats.isFile()) throw new Error('not a file');
-    response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
-    createReadStream(file).pipe(response);
+    const stats = statSync(path);
+    if (!stats.isFile()) {
+      response.writeHead(404).end('not found');
+      return;
+    }
+    response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    createReadStream(path).pipe(response);
   } catch {
     response.writeHead(404).end('not found');
   }
 }).listen(port, () => {
-  console.log(`serving ${root} at http://localhost:${port}`);
+  process.stdout.write(`serving game/ at http://localhost:${port}\n`);
 });

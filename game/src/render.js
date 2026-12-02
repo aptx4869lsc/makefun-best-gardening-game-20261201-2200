@@ -2,8 +2,12 @@
 // is scaled to fit the window and centred, the margin filled with the backdrop colour. Flat
 // rectangles and circles, canvas text for the HUD and the panels. Text that holds a number is
 // rebuilt only when the number changes, so a frame allocates nothing.
-import { BEDS, CROPS, FIELD, FONT, PALETTE, SEASONS, SEASON_DAYS } from './config.js';
-import { STAGE_FLOWER, STAGE_LEAF, STAGE_MATURE, STAGE_SPROUT, STAGE_VEGETATE } from './garden.js';
+import {
+  BEDS, CROPS, FIELD, FONT, PALETTE, SEASONS, SEASON_DAYS,
+} from './config.js';
+import {
+  STAGE_FLOWER, STAGE_LEAF, STAGE_MATURE, STAGE_SPROUT,
+} from './garden.js';
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -14,107 +18,126 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   }
 
-  function drawBed(bed, index, garden) {
-    ctx.fillStyle = PALETTE.bedEdge;
-    ctx.fillRect(bed.x - 4, bed.y - 4, bed.w + 8, bed.h + 8);
-    ctx.fillStyle = bed.moisture > 0.5 ? PALETTE.soilWet : PALETTE.soil;
+  function drawBed(bed, cursor) {
+    ctx.fillStyle = PALETTE.bed;
     ctx.fillRect(bed.x, bed.y, bed.w, bed.h);
-    if (index === 0 && garden.tool === 1) {
-      ctx.fillStyle = 'rgba(120,180,220,0.35)';
-      ctx.fillRect(bed.x, bed.y, bed.w, bed.h);
+    ctx.fillStyle = bed.moisture > 0.35 ? PALETTE.soilWet : PALETTE.soil;
+    ctx.fillRect(bed.x + 8, bed.y + 8, bed.w - 16, bed.h - 16);
+    if (cursor) {
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bed.x + 4, bed.y + 4, bed.w - 8, bed.h - 8);
     }
   }
 
   function drawCrop(bed) {
     if (!bed.crop) return;
-    const crop = CROPS.find((item) => item.id === bed.crop);
+    const crop = CROPS.find((c) => c.id === bed.crop);
     const cx = bed.x + bed.w / 2;
-    const cy = bed.y + bed.h / 2;
-    ctx.fillStyle = crop.colour;
-    if (bed.stage === STAGE_SPROUT) {
-      ctx.fillRect(cx - 3, cy - 3, 6, 6);
-    } else if (bed.stage === STAGE_LEAF) {
+    const cy = bed.y + bed.h - 16;
+    if (bed.stage === 0) {
+      ctx.fillStyle = PALETTE.soil;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 14, 8, 0, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 4, 4, 0, Math.PI * 2);
       ctx.fill();
-    } else if (bed.stage === STAGE_VEGETATE) {
+    } else if (bed.stage === STAGE_SPROUT) {
+      ctx.strokeStyle = PALETTE.leaf;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 22, 14, 0, 0, Math.PI * 2);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - 14);
+      ctx.stroke();
+    } else if (bed.stage === STAGE_LEAF) {
+      ctx.strokeStyle = PALETTE.leafDark;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - 26);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.beginPath();
+      ctx.ellipse(cx - 10, cy - 20, 10, 5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + 10, cy - 20, 10, 5, 0.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (bed.stage === STAGE_FLOWER) {
+      ctx.strokeStyle = PALETTE.leafDark;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - 34);
+      ctx.stroke();
       ctx.fillStyle = PALETTE.flower;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 10, 9, 0, Math.PI * 2);
-      ctx.fill();
+      for (let i = 0; i < 5; i += 1) {
+        const angle = (i / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(angle) * 8, cy - 34 + Math.sin(angle) * 8, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
+      ctx.strokeStyle = PALETTE.leafDark;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - 40);
+      ctx.stroke();
+      ctx.fillStyle = crop.colour;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 44, 14, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = PALETTE.leafDark;
-      ctx.fillRect(cx - 2, cy, 4, 18);
     }
   }
 
   function drawHUD(garden) {
-    ctx.fillStyle = PALETTE.ui;
-    ctx.fillRect(0, 0, FIELD.width, 54);
-    ctx.fillStyle = PALETTE.text;
+    ctx.fillStyle = PALETTE.panel;
+    ctx.fillRect(0, 0, FIELD.width, 56);
+    ctx.fillStyle = PALETTE.paper;
     ctx.font = FONT;
-    ctx.fillText(`Day ${garden.day}  ${SEASONS[garden.seasonIndex]}`, 20, 34);
-    ctx.fillText(`Gold ${garden.gold}`, 260, 34);
-    ctx.fillText(`Water ${garden.water}`, 400, 34);
-    ctx.fillText(`Seeds R:${garden.seeds.radish} L:${garden.seeds.lettuce} T:${garden.seeds.tomato} P:${garden.seeds.pumpkin}`, 540, 34);
-    ctx.fillText(`Harvest R:${garden.harvest.radish} L:${garden.harvest.lettuce} T:${garden.harvest.tomato} P:${garden.harvest.pumpkin}`, 860, 34);
-  }
-
-  function drawCalendar(garden) {
-    const x = 20;
-    const y = 70;
-    ctx.fillStyle = PALETTE.uiDark;
-    ctx.fillRect(x, y, 240, 30);
-    ctx.fillStyle = PALETTE.ui;
-    for (let i = 1; i <= SEASON_DAYS; i += 1) {
-      const cell = 30;
-      if (i === garden.day) ctx.fillRect(x + 4 + (i - 1) * cell, y + 4, cell - 4, 22);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`Day ${garden.day} of ${SEASON_DAYS}`, 24, 28);
+    ctx.fillText(SEASONS[garden.seasonIndex], 220, 28);
+    ctx.fillText(`Gold ${garden.gold}`, 380, 28);
+    ctx.fillText(`Seeds ${garden.seeds}`, 520, 28);
+    ctx.fillText(`Water ${garden.water}`, 660, 28);
+    const season = SEASONS[garden.seasonIndex];
+    ctx.fillStyle = PALETTE.panelEdge;
+    for (let i = 0; i < SEASON_DAYS; i += 1) {
+      const x = 820 + i * 18;
+      ctx.fillStyle = i < garden.day ? PALETTE.gold : PALETTE.panelEdge;
+      ctx.fillRect(x, 18, 12, 20);
     }
-    ctx.fillStyle = PALETTE.ui;
-    ctx.font = '13px Verdana, sans-serif';
-    ctx.fillText(`${SEASONS[garden.seasonIndex]} calendar`, x + 100, y + 20);
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillText(season, 820, 48);
   }
 
-  function drawTool(garden) {
-    const x = 1140;
-    const y = 90;
-    ctx.fillStyle = PALETTE.ui;
-    ctx.fillRect(x, y, 120, 90);
-    ctx.fillStyle = PALETTE.text;
+  function drawInventory(garden) {
+    ctx.fillStyle = PALETTE.panel;
+    ctx.fillRect(0, FIELD.height - 64, FIELD.width, 64);
+    ctx.fillStyle = PALETTE.paper;
     ctx.font = FONT;
-    ctx.fillText('Tool', x + 12, y + 24);
-    ctx.fillText(garden.tool === 0 ? 'Seed' : garden.tool === 1 ? 'Water' : 'Harvest', x + 12, y + 50);
-    ctx.fillText(garden.tool === 1 ? 'can in hand' : '', x + 12, y + 72);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1 Seed  2 Water  3 Harvest', 24, FIELD.height - 32);
+    ctx.fillText('Arrows move  Enter use  E end day', 420, FIELD.height - 32);
+    ctx.fillStyle = PALETTE.accent;
+    ctx.fillRect(FIELD.width - 220, FIELD.height - 48, 200, 32);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText('End Day', FIELD.width - 180, FIELD.height - 32);
   }
 
-  function draw(garden, screen, input) {
+  function draw(garden, cursor) {
     clear();
-    if (screen === 'title') {
-      ctx.fillStyle = PALETTE.ui;
-      ctx.font = '40px "Trebuchet MS", Verdana, sans-serif';
-      ctx.fillText('Hearthfield', 420, 340);
-      ctx.font = FONT;
-      ctx.fillText('arrows move, Q seed, W water, E harvest, Space next day, S sell', 300, 390);
-      return;
-    }
-    for (let i = 0; i < BEDS.length; i += 1) drawBed(BEDS[i], i, garden);
-    for (const bed of garden.beds) drawCrop(bed);
     drawHUD(garden);
-    drawCalendar(garden);
-    drawTool(garden);
-    if (screen === 'end') {
-      ctx.fillStyle = 'rgba(20,26,23,0.6)';
-      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-      ctx.fillStyle = PALETTE.ui;
-      ctx.font = '36px "Trebuchet MS", Verdana, sans-serif';
-      ctx.fillText('The year ends', 500, 340);
+    for (let i = 0; i < BEDS.length; i += 1) {
+      drawBed(BEDS[i], i === cursor);
+      drawCrop(BEDS[i]);
+    }
+    drawInventory(garden);
+    const status = `Day ${garden.day} ${SEASONS[garden.seasonIndex]} Gold ${garden.gold} Seeds ${garden.seeds} Water ${garden.water}`;
+    if (status !== lastStatus) {
+      lastStatus = status;
+      const node = document.getElementById('status');
+      if (node) node.textContent = status;
     }
   }
 
