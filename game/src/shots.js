@@ -10,38 +10,27 @@ const START_DAYS = 0;
 const PLAY_DAYS = 12;
 const END_DAYS = 24;
 
-function runScene(seed, days, plan) {
-  const garden = createGarden(seed);
+function plan(garden, days) {
+  const cropKeys = Object.keys(CROPS);
+  let i = 0;
   for (let day = 0; day < days; day += 1) {
-    plan(garden, day);
-    for (const bed of garden.beds) {
-      if (bed.crop && Math.random() < 0.5) water(garden, bed);
+    for (let bed = 0; bed < garden.beds.length; bed += 1) {
+      const target = garden.beds[bed];
+      if (!target.crop && garden.seeds > 0 && bed % 3 === 0) {
+        plant(garden, target, cropKeys[i % cropKeys.length] === 'bean' ? 2 : 1);
+        i += 1;
+      }
+      if (target.crop && target.moisture < 0.6 && garden.water > 0) water(garden, target);
+      if (target.crop && target.growth >= CROPS[target.crop].days) harvest(garden, target);
     }
     endDay(garden);
   }
-  return garden;
 }
 
-export function stageShot(name, seed) {
-  if (name === 'start') {
-    const garden = createGarden(seed);
-    plant(garden, garden.beds[0], 'wheat');
-    plant(garden, garden.beds[1], 'carrot');
-    water(garden, garden.beds[0]);
-    return garden;
-  }
-  if (name === 'play') {
-    return runScene(seed, PLAY_DAYS, (garden, day) => {
-      const bed = garden.beds[(day * 3) % garden.beds.length];
-      if (!bed.crop && garden.seeds > 0) plant(garden, bed, CROPS[Object.keys(CROPS)[day % 4]]);
-      if (bed.crop && bed.moisture < 0.5) water(garden, bed);
-      if (bed.crop && bed.growth >= CROPS[bed.crop].days) harvest(garden, bed);
-    });
-  }
-  return runScene(seed, END_DAYS, (garden, day) => {
-    const bed = garden.beds[(day * 5) % garden.beds.length];
-    if (!bed.crop && garden.seeds > 0) plant(garden, bed, CROPS[Object.keys(CROPS)[day % 4]]);
-    if (bed.crop && bed.moisture < 0.5) water(garden, bed);
-    if (bed.crop && bed.growth >= CROPS[bed.crop].days) harvest(garden, bed);
-  });
+export function stageShot(which, seed) {
+  const garden = createGarden(seed);
+  if (which === 'start') return garden;
+  if (which === 'play') { plan(garden, PLAY_DAYS); return garden; }
+  plan(garden, END_DAYS);
+  return garden;
 }

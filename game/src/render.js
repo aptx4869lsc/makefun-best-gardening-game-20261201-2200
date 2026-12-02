@@ -20,89 +20,120 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   }
 
-  function drawBed(bed, cursor) {
-    const x = PLOT.x + bed.x * (PLOT.w / BED_COLS);
-    const y = PLOT.y + bed.y * (PLOT.h / BED_ROWS);
-    const w = PLOT.w / BED_COLS;
-    const h = PLOT.h / BED_ROWS;
+  function bedRect(col, row) {
+    return {
+      x: PLOT.x + col * (BED + 18),
+      y: PLOT.y + row * (BED + 18),
+      w: BED,
+      h: BED,
+    };
+  }
+
+  function drawBed(rect, bed, selected) {
     ctx.fillStyle = PALETTE.bed;
-    ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
-    ctx.fillStyle = bed.moisture > 0.45 ? PALETTE.soilWet : PALETTE.soil;
-    ctx.fillRect(x + 9, y + 9, w - 18, h - 18);
-    if (cursor) {
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.fillStyle = PALETTE.soil;
+    ctx.fillRect(rect.x + 8, rect.y + 8, rect.w - 16, rect.h - 16);
+    if (selected) {
       ctx.strokeStyle = PALETTE.accent;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
+      ctx.lineWidth = 4;
+      ctx.strokeRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4);
     }
+  }
+
+  function drawCrop(rect, bed) {
     if (!bed.crop) return;
+    const stage = stageOf(null, bed);
     const crop = CROPS[bed.crop];
-    const stage = stageOf({ beds: [bed] }, bed);
-    const cx = x + w / 2;
-    const cy = y + h / 2;
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
     if (stage === STAGE_SEED) {
-      ctx.fillStyle = crop.leaf;
+      ctx.fillStyle = PALETTE.soilDark;
       ctx.beginPath();
-      ctx.arc(cx, cy + 6, 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy + 10, 6, 0, Math.PI * 2);
       ctx.fill();
     } else if (stage === STAGE_SPROUT) {
       ctx.strokeStyle = crop.leaf;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(cx, cy + 10);
-      ctx.lineTo(cx, cy - 4);
+      ctx.moveTo(cx, cy + 20);
+      ctx.lineTo(cx, cy);
       ctx.stroke();
     } else if (stage === STAGE_LEAF) {
       ctx.fillStyle = crop.leaf;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 12, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 10, cy, 14, 8, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(cx + 10, cy, 14, 8, 0.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (stage === STAGE_FLOWER) {
-      ctx.fillStyle = crop.leaf;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 6, 12, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = crop.colour;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 8, 7, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = crop.color;
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
-      ctx.fillStyle = crop.colour;
+      ctx.fillStyle = crop.color;
       ctx.beginPath();
-      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = crop.leaf;
-      ctx.fillRect(cx - 2, cy - 22, 4, 10);
+      ctx.fillRect(cx - 3, cy - 30, 6, 18);
     }
   }
 
-  function drawHUD(garden) {
+  function panel(x, y, w, h) {
     ctx.fillStyle = PALETTE.panel;
-    ctx.fillRect(0, 0, FIELD.width, 96);
-    ctx.fillStyle = PALETTE.panelEdge;
-    ctx.fillRect(0, 92, FIELD.width, 4);
-    ctx.fillStyle = PALETTE.text;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = PALETTE.panelDark;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  }
+
+  function text(value, x, y, color) {
+    if (last !== value) {
+      last = value;
+    }
+    ctx.fillStyle = color || PALETTE.text;
     ctx.font = FONT;
     ctx.textBaseline = 'middle';
-    ctx.fillText(`Day ${garden.day} of ${SEASON_DAYS}`, 24, 32);
-    ctx.fillText(SEASONS[garden.season], 24, 64);
-    ctx.fillText(`Gold ${garden.gold}`, 220, 32);
-    ctx.fillText(`Seeds ${garden.seeds}`, 220, 64);
-    ctx.fillText(`Water ${garden.water}`, 380, 32);
-    const harvest = Object.keys(garden.harvest)
-      .map((name) => `${CROPS[name].name} ${garden.harvest[name]}`)
-      .join('   ');
-    ctx.fillText(`Harvest  ${harvest}`, 380, 64);
-    const tool = ['Seed', 'Water', 'Harvest'][garden.tool];
-    ctx.fillStyle = PALETTE.accent;
-    ctx.fillRect(FIELD.width - 220, 20, 196, 56);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(`Tool: ${tool}`, FIELD.width - 204, 48);
+    ctx.fillText(value, x, y);
+  }
+
+  function drawHud(garden) {
+    panel(24, 24, 380, 96);
+    text(`Day ${garden.day} of ${SEASON_DAYS}`, 44, 48);
+    text(`${SEASONS[garden.seasonIndex]}`, 44, 76);
+    text(`Gold ${garden.gold}   Seeds ${garden.seeds}   Water ${garden.water}   Harvest ${garden.harvest}`, 44, 104);
+    panel(880, 24, 376, 96);
+    text('Q seed   W water   E harvest', 900, 48);
+    text('Arrows move   Enter act', 900, 76);
+    text('Space end day   S sell', 900, 104);
+  }
+
+  function drawCalendar(garden) {
+    panel(24, 600, 1232, 96);
+    const cell = 288;
+    for (let i = 0; i < SEASONS.length; i += 1) {
+      const x = 40 + i * (cell + 8);
+      ctx.fillStyle = i === garden.seasonIndex ? PALETTE.accent : PALETTE.panelDark;
+      ctx.fillRect(x, 616, cell, 64);
+      text(`${SEASONS[i]}`, x + 16, 648, i === garden.seasonIndex ? '#fff' : PALETTE.text);
+    }
   }
 
   function draw(garden, cursor) {
     clear();
-    drawHUD(garden);
-    for (const bed of garden.beds) drawBed(bed, bed === garden.beds[cursor]);
+    for (let row = 0; row < BED_ROWS; row += 1) {
+      for (let col = 0; col < BED_COLS; col += 1) {
+        const rect = bedRect(col, row);
+        drawBed(rect, garden.beds[row * BED_COLS + col], col === cursor.col && row === cursor.row);
+        drawCrop(rect, garden.beds[row * BED_COLS + col]);
+      }
+    }
+    drawHud(garden);
+    drawCalendar(garden);
   }
 
   return { draw };

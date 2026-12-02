@@ -13,38 +13,41 @@ import { stageShot } from './shots.js';
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas);
 const input = createInput(canvas);
-const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') || 7);
+
+const params = new URLSearchParams(window.location.search);
+const seed = Number(params.get('seed') || 1);
 const shot = params.get('shot');
 
 let garden = createGarden(seed);
-let screen = 'title';
-let cursor = 4;
+let cursor = { col: 0, row: 0 };
+let running = true;
 
-function applyInput() {
-  const actions = input.actions;
-  input.actions = 0;
-  if (actions & ACTION_TOOL) garden.tool = (garden.tool + 1) % 3;
-  if (actions & ACTION_CONFIRM) {
-    const bed = garden.beds[cursor];
-    if (garden.tool === TOOL_SEED) plant(garden, bed, 'carrot');
-    if (garden.tool === TOOL_WATER) water(garden, bed);
-    if (garden.tool === TOOL_HARVEST) harvest(garden, bed);
+function act() {
+  const action = input.action;
+  input.action = 0;
+  const bed = garden.beds[input.row * 6 + input.col];
+  if (action & 1) {
+    if (input.tool === 0) plant(garden, bed, 1);
+    if (input.tool === 1) water(garden, bed);
+    if (input.tool === 2) harvest(garden, bed);
   }
-  if (actions & ACTION_END_DAY) endDay(garden);
-  if (actions & ACTION_SELL) garden.gold += 1;
+  if (action & 4) endDay(garden);
+  if (action & 8) garden.gold += garden.harvest * 6, garden.harvest = 0;
 }
 
 function frame() {
-  applyInput();
+  if (running) {
+    act();
+    if (garden.over) running = false;
+  }
   renderer.draw(garden, cursor);
-  if (garden.over) screen = 'end';
+  if (shot) window.__shotReady = true;
   requestAnimationFrame(frame);
 }
 
 if (shot) {
   garden = stageShot(shot, seed);
-  renderer.draw(garden, 4);
+  renderer.draw(garden, cursor);
   window.__shotReady = true;
 } else {
   requestAnimationFrame(frame);

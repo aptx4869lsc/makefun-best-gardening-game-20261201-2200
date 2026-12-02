@@ -22,24 +22,23 @@ const types = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
 };
 
-createServer((request, response) => {
-  const path = normalize(decodeURIComponent(request.url.split('?')[0])).replace(/^([/\\])+/, '');
-  const file = resolve(root, path);
-  if (!file.startsWith(root + sep)) {
-    response.writeHead(403).end('forbidden');
+createServer((req, res) => {
+  const path = normalize(decodeURIComponent(req.url || '/'));
+  const file = resolve(root, '.' + path);
+  if (!file.startsWith(root + sep) && file !== root) {
+    res.writeHead(403).end('forbidden');
     return;
   }
   try {
-    const stats = statSync(file);
-    if (!stats.isFile()) throw new Error('not a file');
-    response.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
-    createReadStream(file).pipe(response);
+    const info = statSync(file);
+    if (!info.isFile()) throw new Error();
+    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
+    createReadStream(file).pipe(res);
   } catch {
-    response.writeHead(404).end('not found');
+    res.writeHead(404).end('not found');
   }
 }).listen(port, () => {
-  process.stdout.write(`Hearthfield served on http://localhost:${port}\n`);
+  console.log(`Hearthfield served at http://localhost:${port}`);
 });
