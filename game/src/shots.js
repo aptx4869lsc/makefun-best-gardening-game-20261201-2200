@@ -10,53 +10,33 @@ const END_DAYS = 24;
 
 function planDay(garden, day) {
   if (day === 1) {
-    setTool(garden, 0);
-    garden.selectedBed = 0;
-    plant(garden);
-    garden.selectedBed = 1;
-    plant(garden);
-    garden.selectedBed = 2;
-    setTool(garden, 1);
-    plant(garden);
-    return;
+    plant(garden, 0, 'radish');
+    plant(garden, 1, 'lettuce');
+    plant(garden, 2, 'tomato');
+    plant(garden, 3, 'pumpkin');
+    plant(garden, 4, 'radish');
+    plant(garden, 5, 'lettuce');
+    plant(garden, 6, 'tomato');
+    plant(garden, 7, 'pumpkin');
   }
-  if (day === 2) {
-    garden.selectedBed = 0; water(garden);
-    garden.selectedBed = 1; water(garden);
-    garden.selectedBed = 2; water(garden);
-    return;
+  for (let i = 0; i < BEDS.length; i += 1) water(garden, i);
+  if (day === 6) {
+    harvest(garden, 0);
+    harvest(garden, 4);
   }
-  if (day === 4) {
-    garden.selectedBed = 3; setTool(garden, 2); plant(garden);
-    garden.selectedBed = 4; setTool(garden, 0); plant(garden);
-    return;
-  }
-  if (day === 5) {
-    garden.selectedBed = 3; water(garden);
-    garden.selectedBed = 4; water(garden);
-    return;
-  }
-  if (day === 7) {
-    garden.selectedBed = 0; harvest(garden);
-    garden.selectedBed = 1; harvest(garden);
-    return;
-  }
-  if (day === 8) {
-    garden.selectedBed = 2; harvest(garden);
-    return;
-  }
-  if (day === 10) {
-    garden.selectedBed = 3; harvest(garden);
-    garden.selectedBed = 4; harvest(garden);
-    return;
+  if (day === 12) {
+    harvest(garden, 1);
+    harvest(garden, 5);
   }
 }
 
-export function stageShot(garden, name) {
+export function stageShot(name, seed) {
+  const garden = createGarden(seed);
   const days = name === 'start' ? START_DAYS : name === 'play' ? PLAY_DAYS : END_DAYS;
-  for (let day = 1; day <= days; day++) {
+  for (let day = 1; day <= days; day += 1) {
     planDay(garden, day);
     endDay(garden);
   }
+  setTool(garden, 1);
   return garden;
 }

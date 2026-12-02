@@ -10,39 +10,52 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const SEASON_DAYS = 6;
 export const DAYS_PER_SEASON = SEASON_DAYS * 4;
 
-export const BEDS = [
-  { id: 'b1', x: 96, y: 208, w: 288, h: 96 },
-  { id: 'b2', x: 496, y: 208, w: 288, h: 96 },
-  { id: 'b3', x: 896, y: 208, w: 288, h: 96 },
-  { id: 'b4', x: 96, y: 360, w: 288, h: 96 },
-  { id: 'b5', x: 496, y: 360, w: 288, h: 96 },
-  { id: 'b6', x: 896, y: 360, w: 288, h: 96 },
+/** Beds are laid out on a 4x2 grid in the field's lower two thirds. */
+export const BEDS = [];
+for (let row = 0; row < 2; row += 1) {
+  for (let col = 0; col < 4; col += 1) {
+    BEDS.push({
+      x: 120 + col * 270,
+      y: 300 + row * 170,
+      w: 240,
+      h: 140,
+    });
+  }
+}
+
+/**
+ * Crops: each one pays on its own schedule. days is the number of in-game days from sprout to
+ * mature; gold is what a mature harvest sells for; water is how much moisture a watering can
+ * adds; seedCost is what a seed packet costs at the shop.
+ */
+export const CROPS = [
+  { id: 'radish', name: 'Radish', days: 3, gold: 8, water: 0.35, seedCost: 2, colour: '#e2725b' },
+  { id: 'lettuce', name: 'Lettuce', days: 5, gold: 14, water: 0.45, seedCost: 3, colour: '#8fbf6f' },
+  { id: 'tomato', name: 'Tomato', days: 8, gold: 26, water: 0.55, seedCost: 5, colour: '#d94f4f' },
+  { id: 'pumpkin', name: 'Pumpkin', days: 12, gold: 48, water: 0.7, seedCost: 9, colour: '#e39b3c' },
 ];
 
-export const CROPS = {
-  carrot: { name: 'Carrot', seedCost: 2, growDays: 3, waterNeed: 1, sell: 6, colour: '#e08a2b' },
-  bean: { name: 'Bean', seedCost: 3, growDays: 4, waterNeed: 1, sell: 10, colour: '#6fbf73' },
-  pumpkin: { name: 'Pumpkin', seedCost: 5, growDays: 6, waterNeed: 2, sell: 20, colour: '#e2a63a' },
-};
+export const START_GOLD = 20;
+export const START_SEEDS = { radish: 4, lettuce: 3, tomato: 2, pumpkin: 1 };
+export const START_WATER = 3;
+export const WATER_PER_CAN = 1;
+export const SOIL_DRY = 0.25;
+export const SOIL_WET = 1;
 
-export const SELL_PRICES = { carrot: 6, bean: 10, pumpkin: 20 };
-
-export const START_SEEDS = { carrot: 6, bean: 4, pumpkin: 2 };
-export const START_GOLD = 24;
-export const WATER_PER_CAN = 4;
+export const FONT = '16px "Trebuchet MS", Verdana, sans-serif';
 
 export const PALETTE = {
-  sky: '#a8c6df',
-  soil: '#5b3b28',
-  soilWet: '#3a2418',
-  bed: '#7a5236',
-  leaf: '#4f8f4a',
-  leafDark: '#35632f',
-  text: '#f4efe2',
-  panel: '#20261f',
-  panelLine: '#3c463a',
-  gold: '#e8c15a',
-  water: '#5aa9d6',
+  sky: '#a8c8d8',
+  skyLow: '#d8e6dc',
+  soil: '#6b4a33',
+  soilWet: '#3d2a1d',
+  bed: '#8a6a4a',
+  bedEdge: '#5f4630',
+  leaf: '#5d8f4a',
+  leafDark: '#3f6b33',
+  flower: '#e6d9a8',
+  ui: '#f4efe4',
+  uiDark: '#2e2620',
+  accent: '#c2703c',
+  text: '#2b2118',
 };
-
-export const FONT = '16px "Trebuchet MS", sans-serif';
