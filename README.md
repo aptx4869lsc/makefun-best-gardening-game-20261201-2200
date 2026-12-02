@@ -10,9 +10,8 @@ node --experimental-strip-types main.ts
 
 Then open the game it serves, or run `node serve.ts` and visit `http://localhost:8080`.
 
-## What it is
+## Play
 
-Hearthfield is a small garden simulator: plant, water and harvest crops across a year of
-four seasons, on a fixed 1280x720 field that scales to the window. The rules live in
-`game/src/garden.js`, the drawing in `game/src/render.js`, and the whole thing is plain
-static ES modules with no library and no network request.
+Arrows move the bed cursor, Enter uses the current tool, T cycles seed / water / harvest,
+Space ends the day. Crops grow one stage a day while their bed is moist enough; a mature
+crop sells for its price when harvested. The same seed replays the same garden.

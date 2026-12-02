@@ -11,49 +11,49 @@ export const SEASON_DAYS = 6;
 export const DAYS_PER_SEASON = SEASON_DAYS * 4;
 export const YEAR_DAYS = SEASON_DAYS * 4 * 4;
 
+/** The plot grid: 8 columns by 5 rows of beds, laid out inside FIELD with a margin. */
 export const BED_COLS = 8;
-export const BED_ROWS = 4;
-export const PLOT = { cols: BED_COLS, rows: BED_ROWS };
+export const BED_ROWS = 5;
+export const PLOT = { margin: 64, gap: 16 };
+export const BED = { w: 120, h: 88 };
 
-export const BED = { gap: 14, pad: 40 };
-export const BED_W = (FIELD.width - BED.pad * 2 - BED.gap * (BED_COLS - 1)) / BED_COLS;
-export const BED_H = (FIELD.height - BED.pad * 2 - BED.gap * (BED_ROWS - 1)) / BED_ROWS;
+/** Crops: how many days each needs to mature, what a harvest sells for, and their colours. */
+export const CROPS = [
+  { id: 'carrot', days: 4, price: 12, colour: '#e08a2b' },
+  { id: 'leek', days: 5, price: 18, colour: '#6fae4a' },
+  { id: 'pumpkin', days: 7, price: 30, colour: '#d9692f' },
+  { id: 'kale', days: 6, price: 24, colour: '#4f8f5a' },
+];
 
-export const STAGES = ['seed', 'sprout', 'leaf', 'flower', 'mature'];
-export const STAGE_NAMES = ['Seed', 'Sprout', 'Leaf', 'Flower', 'Mature'];
+export const STAGES = 5;
+export const STAGE_NAMES = ['seed', 'sprout', 'leaf', 'flower', 'mature'];
 export const STAGE_SEED = 0;
 export const STAGE_SPROUT = 1;
 export const STAGE_LEAF = 2;
 export const STAGE_FLOWER = 3;
 export const STAGE_MATURE = 4;
 
+/** Growth: a crop advances one stage per GROWTH_PER_DAY days while its bed is moist enough. */
 export const GROWTH_PER_DAY = 1;
-export const GROWTH_MOISTURE = 0.5;
-export const OVERNIGHT_MOISTURE = 0.35;
-export const DAILY_DRAIN = 0.2;
+export const GROWTH_MOISTURE = 0.35;
+export const OVERNIGHT_MOISTURE = 0.55;
+export const DAILY_DRAIN = 0.18;
 
 export const START_GOLD = 40;
-export const START_SEEDS = 12;
-export const START_WATER = 20;
-
-export const CROPS = {
-  carrot: { name: 'Carrot', days: 4, price: 6, seedCost: 1, color: '#e08a3c' },
-  lettuce: { name: 'Lettuce', days: 3, price: 4, seedCost: 1, color: '#7fbf6a' },
-  tomato: { name: 'Tomato', days: 5, price: 9, seedCost: 2, color: '#c94f4f' },
-  pumpkin: { name: 'Pumpkin', days: 7, price: 14, seedCost: 3, color: '#d98a2b' },
-};
+export const START_SEEDS = 8;
+export const START_WATER = 12;
 
 export const FONT = '16px ui-monospace, monospace';
 export const PALETTE = {
-  backdrop: '#141a17',
-  soil: '#4a3b2c',
-  soilWet: '#33261b',
-  bed: '#2c2318',
-  bedEdge: '#5c4a34',
-  leaf: '#4f8f4a',
-  sprout: '#8fbf6a',
-  flower: '#e6d06a',
-  hud: '#e8e2d2',
-  hudDim: '#9a9382',
-  accent: '#e0a83c',
+  soil: '#3a2c22',
+  soilWet: '#241a13',
+  bed: '#5a4634',
+  bedEdge: '#6f5844',
+  grass: '#22301f',
+  sky: '#1b2a20',
+  ink: '#e8e2d2',
+  dim: '#9aa08f',
+  accent: '#d9b45b',
+  water: '#5b8fb0',
+  seed: '#c9a227',
 };
