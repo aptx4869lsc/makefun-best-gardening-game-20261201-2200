@@ -11,51 +11,38 @@ import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas);
-const input = createInput(canvas);
-
-const params = new URLSearchParams(window.location.search);
-const seed = Number(params.get('seed')) || 1;
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') || 1);
 const shot = params.get('shot');
 
 let garden = createGarden(seed);
 let screen = 'title';
-let acc = 0;
-let last = performance.now();
 
 if (shot) {
   garden = stageShot(shot, seed);
   screen = shot === 'start' ? 'title' : 'play';
-  renderer.draw(garden, screen);
-  renderer.draw(garden, screen);
+  const renderer = createRenderer(canvas, garden);
+  renderer.draw();
   window.__shotReady = true;
-}
+} else {
+  const input = createInput(canvas);
+  const renderer = createRenderer(canvas, garden);
+  let last = performance.now();
+  let acc = 0;
 
-function applyActions(actions) {
-  if (actions & 1) {
-    const col = garden.cursor % 8;
-    const row = Math.floor(garden.cursor / 8);
-    if (garden.tool === TOOL_SEED) plant(garden, col, row, 'carrot');
-    else if (garden.tool === TOOL_WATER) water(garden, col, row);
-    else harvest(garden, col, row);
+  function frame(now) {
+    acc += (now - last) / 1000;
+    last = now;
+    if (acc > 0.25) acc = 0.25;
+    while (acc >= STEP) {
+      acc -= STEP;
+      if (screen === 'play') {
+        const events = endDay(garden);
+        if (events & EVENT_OVER) screen = 'end';
+      }
+    }
+    renderer.draw();
+    requestAnimationFrame(frame);
   }
-  if (actions & 2) garden.tool = (garden.tool + 1) % 3;
-  if (actions & 4) endDay(garden);
-}
-
-function frame(now) {
-  const dt = Math.min(0.25, (now - last) / 1000);
-  last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    acc -= STEP;
-    const actions = input.take();
-    if (screen === 'play') applyActions(actions);
-    if (actions & 8) screen = 'title';
-    if (screen === 'play' && garden.over) screen = 'end';
-  }
-  renderer.draw(garden, screen);
   requestAnimationFrame(frame);
 }
-
-requestAnimationFrame(frame);

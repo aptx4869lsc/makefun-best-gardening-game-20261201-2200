@@ -14,7 +14,16 @@ export const YEAR_DAYS = SEASON_DAYS * 4 * 4;
 export const BED_COLS = 8;
 export const BED_ROWS = 5;
 export const BED = 96;
-export const PLOT = { x: 160, y: 120 };
+export const PLOT = 104;
+
+export const START_GOLD = 40;
+export const START_SEEDS = 12;
+export const START_WATER = 20;
+
+export const DAILY_DRAIN = 0.06;
+export const OVERNIGHT_MOISTURE = 0.5;
+export const GROWTH_MOISTURE = 0.25;
+export const GROWTH_PER_DAY = 0.2;
 
 export const STAGES = 5;
 export const STAGE_SEED = 0;
@@ -24,31 +33,15 @@ export const STAGE_FLOWER = 3;
 export const STAGE_MATURE = 4;
 export const STAGE_NAMES = ['seed', 'sprout', 'leaf', 'flower', 'mature'];
 
-export const GROWTH_PER_DAY = 1;
-export const GROWTH_MOISTURE = 0.35;
-export const OVERNIGHT_MOISTURE = 0.12;
-export const DAILY_DRAIN = 0.08;
-
 export const CROPS = {
-  carrot: { name: 'Carrot', days: 4, price: 6, color: '#e08a3c' },
-  lettuce: { name: 'Lettuce', days: 3, price: 4, color: '#7fbf6a' },
-  tomato: { name: 'Tomato', days: 5, price: 9, color: '#d94f4f' },
-  pumpkin: { name: 'Pumpkin', days: 7, price: 14, color: '#e6a23c' },
+  carrot:  { seedCost: 1, waterNeed: 0.3, growDays: 5,  sell: 6,  color: '#e08a2b' },
+  lettuce: { seedCost: 2, waterNeed: 0.45, growDays: 7,  sell: 12, color: '#7fbf5f' },
+  tomato:  { seedCost: 3, waterNeed: 0.6, growDays: 9,  sell: 20, color: '#c94b4b' },
+  pumpkin: { seedCost: 5, waterNeed: 0.75, growDays: 12, sell: 40, color: '#d98b2f' },
 };
-
-export const START_GOLD = 20;
-export const START_SEEDS = 6;
-export const START_WATER = 10;
 
 export const FONT = '16px system-ui, sans-serif';
 export const PALETTE = {
-  soil: '#5a4634',
-  soilWet: '#3d2f24',
-  bed: '#6b5642',
-  bedEdge: '#4a3a2c',
-  grass: '#3f5d3a',
-  sky: '#8fb7c9',
-  text: '#f2ead9',
-  panel: '#1f2a24',
-  accent: '#e0b34a',
+  sky: '#1d2a24', soil: '#4a3527', soilWet: '#33241b',
+  bed: '#6b4f33', bedHi: '#8a6a45', text: '#e8e2d4', accent: '#f2c14e',
 };

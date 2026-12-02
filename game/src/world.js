@@ -10,20 +10,18 @@ export const KIND_COIN = 1;
 
 export const EVENT_HIT = 1;
 export const EVENT_COIN = 2;
-export const EVENT_OVER = 4;
 
 export function createWorld(seed) {
   return {
-    paddle: { x: FIELD.width / 2, y: FIELD.height - 40, w: 96, h: 14 },
-    pool: [],
+    paddle: { x: FIELD.width / 2 - PLAYER.width / 2, y: FIELD.height - 40 },
+    pool: new Array(POOL_SIZE),
     score: 0,
     lives: LIVES,
     level: LEVEL,
-    over: false,
+    random: Math.random,
   };
 }
 
-export function step(world, dt) {
-  if (world.over) return 0;
+export function step(world) {
   return 0;
 }

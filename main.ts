@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = process.env.MAKEDIR_OUTPUT_DIR ?? '/output';
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
 
 mkdirSync(outDir, { recursive: true });
 cpSync(join(here, 'game'), join(outDir, 'game'), { recursive: true });
@@ -19,9 +19,14 @@ cpSync(join(here, 'shots.json'), join(outDir, 'shots.json'));
 
 const dossier = {
   title: 'Hearthfield',
-  summary:
-    'A small offline gardening game: plant, water and harvest through four seasons on a fixed 1280x720 plot.',
-  how_to_run: 'node --experimental-strip-types main.ts  (then open the game it serves)',
-  files: ['game/index.html', 'game/src/config.js', 'game/src/garden.js', 'game/src/input.js', 'game/src/main.js', 'game/src/random.js', 'game/src/render.js', 'game/src/shots.js'],
+  description:
+    'A small offline gardening game: plant, water and harvest a 1280x720 garden through four seasons, ' +
+    'with soil moisture that carries between days and a fixed 60 Hz simulation that is deterministic for a given seed.',
+  run: 'node --experimental-strip-types main.ts',
+  play: 'open game/index.html in a browser, or run node serve.ts and visit http://localhost:8080',
+  files: ['game/index.html', 'game/src/config.js', 'game/src/garden.js', 'game/src/input.js',
+          'game/src/main.js', 'game/src/random.js', 'game/src/render.js', 'game/src/shots.js',
+          'game/src/world.js', 'serve.ts', 'shots.json'],
 };
 writeFileSync(join(outDir, 'dossier.json'), JSON.stringify(dossier, null, 2));
+console.log('Hearthfield entry staged in ' + outDir);

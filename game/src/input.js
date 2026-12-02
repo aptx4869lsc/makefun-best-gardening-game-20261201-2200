@@ -11,46 +11,32 @@ export const TOOL_WATER = 1;
 export const TOOL_HARVEST = 2;
 
 export function createInput(canvas) {
-  const keys = new Set();
-  const queue = [];
-  const state = { cursor: 0, tool: TOOL_SEED, actions: 0 };
+  const held = new Set();
+  const queued = 0;
+  let cursor = 0;
+  let tool = 0;
 
-  function onKeyDown(event) {
-    if (event.repeat) return;
-    keys.add(event.code);
-    if (event.code === 'Enter') queue.push(ACTION_CONFIRM);
-    if (event.code === 'KeyQ') queue.push(ACTION_TOOL);
-    if (event.code === 'KeyE') queue.push(ACTION_END_DAY);
-    if (event.code === 'KeyS') queue.push(ACTION_SELL);
+  function onKeyDown(e) {
+    if (held.has(e.code)) return;
+    held.add(e.code);
+    if (e.code === 'Enter') queued |= ACTION_CONFIRM;
+    if (e.code === 'KeyQ') queued |= ACTION_TOOL;
+    if (e.code === 'Space') queued |= ACTION_END_DAY;
+    if (e.code === 'KeyE') queued |= ACTION_SELL;
   }
-  function onKeyUp(event) {
-    keys.delete(event.code);
-  }
-  function onPointer(event) {
-    const rect = canvas.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 1280;
-    const y = ((event.clientY - rect.top) / rect.height) * 720;
-    const col = Math.floor((x - 160) / 96);
-    const row = Math.floor((y - 120) / 96);
-    if (col >= 0 && row >= 0 && col < 8 && row < 5) state.cursor = col + row * 8;
-    queue.push(ACTION_CONFIRM);
-  }
+  function onKeyUp(e) { held.delete(e.code); }
 
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('pointerdown', onPointer);
+  canvas.addEventListener('keydown', onKeyDown);
+  canvas.addEventListener('keyup', onKeyUp);
 
   return {
-    state,
-    take() {
-      let actions = 0;
-      while (queue.length) actions |= queue.shift();
-      return actions;
-    },
-    dispose() {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      canvas.removeEventListener('pointerdown', onPointer);
-    },
+    get cursor() { return cursor; },
+    get tool() { return tool; },
+    get queued() { return queued; },
+    clearQueue() { queued = 0; },
+    move(delta) { cursor = (cursor + delta + BED_COUNT) % BED_COUNT; },
+    setTool(t) { tool = t; },
   };
 }
+
+const BED_COUNT = 40;
