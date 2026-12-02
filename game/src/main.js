@@ -11,44 +11,61 @@ import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas);
-const input = createInput(canvas);
-
-const params = new URLSearchParams(window.location.search);
-const seed = Number(params.get('seed') || 1);
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') ?? 1) || 1;
 const shot = params.get('shot');
 
+const renderer = createRenderer(canvas);
 let garden = createGarden(seed);
+let screen = 'title';
+let tool = TOOL_SEED;
 let cursor = { col: 0, row: 0 };
-let running = true;
-
-function act() {
-  const action = input.action;
-  input.action = 0;
-  const bed = garden.beds[input.row * 6 + input.col];
-  if (action & 1) {
-    if (input.tool === 0) plant(garden, bed, 1);
-    if (input.tool === 1) water(garden, bed);
-    if (input.tool === 2) harvest(garden, bed);
-  }
-  if (action & 4) endDay(garden);
-  if (action & 8) garden.gold += garden.harvest * 6, garden.harvest = 0;
-}
-
-function frame() {
-  if (running) {
-    act();
-    if (garden.over) running = false;
-  }
-  renderer.draw(garden, cursor);
-  if (shot) window.__shotReady = true;
-  requestAnimationFrame(frame);
-}
+let acc = 0;
+let last = performance.now();
 
 if (shot) {
   garden = stageShot(shot, seed);
   renderer.draw(garden, cursor);
+  renderer.draw(garden, cursor);
   window.__shotReady = true;
-} else {
+}
+
+const input = createInput(canvas);
+
+function applyTool() {
+  const bed = garden.beds[cursor.col + cursor.row * 8];
+  if (tool === TOOL_SEED) {
+    const crop = ['carrot', 'lettuce', 'tomato', 'pumpkin'][cursor.col % 4];
+    plant(garden, bed, crop);
+  } else if (tool === TOOL_WATER) {
+    water(garden, bed);
+  } else if (tool === TOOL_HARVEST) {
+    harvest(garden, bed);
+  }
+}
+
+function frame(now) {
+  const actions = input.take();
+  if (screen === 'play') {
+    if (actions & ACTION_TOOL) tool = (tool + 1) % 3;
+    if (actions & ACTION_CONFIRM) applyTool();
+    if (actions & ACTION_END_DAY) endDay(garden);
+    if (actions & ACTION_SELL) {
+      garden.gold += garden.harvest.carrot * 6 + garden.harvest.lettuce * 4;
+      garden.harvest.carrot = 0;
+      garden.harvest.lettuce = 0;
+    }
+    acc += (now - last) / 1000;
+    last = now;
+    while (acc >= STEP) {
+      acc -= STEP;
+    }
+    if (endDay(garden) & EVENT_OVER) screen = 'end';
+  } else {
+    last = now;
+  }
+  renderer.draw(garden, cursor);
   requestAnimationFrame(frame);
 }
+
+requestAnimationFrame(frame);

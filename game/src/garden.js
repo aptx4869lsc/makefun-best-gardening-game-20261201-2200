@@ -14,47 +14,38 @@ export const EVENT_GROWN = 1;
 export const EVENT_HARVEST = 2;
 export const EVENT_OVER = 4;
 
+export function stageOf(growth) {
+  if (growth >= STAGES.length - 1) return STAGES.length - 1;
+  return Math.max(0, Math.min(STAGES.length - 2, Math.floor(growth)));
+}
+
 export function createGarden(seed) {
   const random = createRandom(seed);
-  const beds = [];
-  for (let r = 0; r < BED_ROWS; r += 1) {
-    for (let c = 0; c < BED_COLS; c += 1) {
-      beds.push({ crop: null, growth: 0, moisture: 0.5 + random() * 0.2 });
-    }
+  const beds = new Array(BED_COLS * BED_ROWS);
+  for (let i = 0; i < beds.length; i += 1) {
+    beds[i] = { crop: null, growth: 0, moisture: 0.5 + random() * 0.3 };
   }
   return {
-    day: 1,
-    seasonIndex: 0,
+    beds,
+    day: 0,
+    season: 0,
     gold: START_GOLD,
     seeds: START_SEEDS,
     water: START_WATER,
-    beds,
-    harvest: 0,
-    over: false,
+    harvest: { carrot: 0, lettuce: 0, tomato: 0, pumpkin: 0 },
     random,
   };
 }
 
 export function bedAt(garden, col, row) {
   if (col < 0 || row < 0 || col >= BED_COLS || row >= BED_ROWS) return null;
-  return garden.beds[row * BED_COLS + col];
-}
-
-export function stageOf(garden, bed) {
-  if (!bed || !bed.crop) return -1;
-  const crop = CROPS[bed.crop];
-  const ratio = bed.growth / crop.days;
-  if (ratio >= 1) return 4;
-  if (ratio >= 0.66) return 3;
-  if (ratio >= 0.33) return 2;
-  if (ratio > 0) return 1;
-  return 0;
+  return garden.beds[col + row * BED_COLS];
 }
 
 export function plant(garden, bed, crop) {
-  if (!bed || bed.crop || garden.seeds < crop) return false;
-  garden.seeds -= crop;
-  bed.crop = Object.keys(CROPS)[[0, 1, 2].indexOf(crop)] || 'carrot';
+  if (!bed || bed.crop || !CROPS[crop] || garden.seeds < CROPS[crop].seedCost) return false;
+  garden.seeds -= CROPS[crop].seedCost;
+  bed.crop = crop;
   bed.growth = 0;
   return true;
 }
@@ -62,51 +53,35 @@ export function plant(garden, bed, crop) {
 export function water(garden, bed) {
   if (!bed || garden.water <= 0) return false;
   garden.water -= 1;
-  bed.moisture = Math.min(1, bed.moisture + 0.6);
+  bed.moisture = Math.min(1, bed.moisture + 0.45);
   return true;
 }
 
 export function harvest(garden, bed) {
-  if (!bed || stageOf(garden, bed) !== 4) return false;
-  garden.harvest += 1;
+  if (!bed || !bed.crop || stageOf(bed.growth) < STAGES.length - 1) return false;
+  const crop = bed.crop;
+  garden.harvest[crop] += 1;
   bed.crop = null;
   bed.growth = 0;
   return true;
 }
 
-export function sell(garden) {
-  if (garden.harvest <= 0) return 0;
-  const gold = garden.harvest * 6;
-  garden.gold += gold;
-  garden.harvest = 0;
-  return gold;
-}
-
 export function setTool() {}
 
 export function endDay(garden) {
-  garden.day += 1;
-  if (garden.day > SEASON_DAYS) {
-    garden.day = 1;
-    garden.seasonIndex += 1;
-    if (garden.seasonIndex >= SEASONS.length) {
-      garden.seasonIndex = 0;
-      garden.over = true;
-      return EVENT_OVER;
-    }
-  }
+  let events = 0;
   for (let i = 0; i < garden.beds.length; i += 1) {
     const bed = garden.beds[i];
-    if (bed.crop && bed.moisture >= GROWTH_MOISTURE) {
-      bed.growth += GROWTH_PER_DAY;
-      if (bed.growth >= CROPS[bed.crop].days) return EVENT_GROWN;
+    if (!bed.crop) continue;
+    if (bed.moisture > GROWTH_MOISTURE) {
+      bed.growth = Math.min(STAGES.length - 1, bed.growth + GROWTH_PER_DAY);
+      if (stageOf(bed.growth) === STAGES.length - 1) events |= EVENT_GROWN;
     }
     bed.moisture = Math.max(0, bed.moisture - DAILY_DRAIN);
-    if (bed.moisture < OVERNIGHT_MOISTURE) bed.moisture = OVERNIGHT_MOISTURE;
   }
-  return 0;
-}
-
-export function step(garden) {
-  return endDay(garden);
+  garden.day += 1;
+  if (garden.day % SEASON_DAYS === 0) garden.season = (garden.season + 1) % SEASONS.length;
+  garden.water = Math.min(40, garden.water + 3);
+  if (garden.day >= YEAR_DAYS) events |= EVENT_OVER;
+  return events;
 }

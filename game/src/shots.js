@@ -10,27 +10,32 @@ const START_DAYS = 0;
 const PLAY_DAYS = 12;
 const END_DAYS = 24;
 
-function plan(garden, days) {
-  const cropKeys = Object.keys(CROPS);
-  let i = 0;
-  for (let day = 0; day < days; day += 1) {
-    for (let bed = 0; bed < garden.beds.length; bed += 1) {
-      const target = garden.beds[bed];
-      if (!target.crop && garden.seeds > 0 && bed % 3 === 0) {
-        plant(garden, target, cropKeys[i % cropKeys.length] === 'bean' ? 2 : 1);
-        i += 1;
-      }
-      if (target.crop && target.moisture < 0.6 && garden.water > 0) water(garden, target);
-      if (target.crop && target.growth >= CROPS[target.crop].days) harvest(garden, target);
-    }
-    endDay(garden);
-  }
-}
+const PLAN = [
+  ['carrot', 'lettuce', 'tomato', 'pumpkin'],
+  ['lettuce', 'carrot', 'pumpkin', 'tomato'],
+  ['tomato', 'pumpkin', 'carrot', 'lettuce'],
+  ['pumpkin', 'tomato', 'lettuce', 'carrot'],
+];
 
-export function stageShot(which, seed) {
+export function stageShot(name, seed) {
   const garden = createGarden(seed);
-  if (which === 'start') return garden;
-  if (which === 'play') { plan(garden, PLAY_DAYS); return garden; }
-  plan(garden, END_DAYS);
+  const days = name === 'start' ? START_DAYS : name === 'play' ? PLAY_DAYS : END_DAYS;
+  for (let day = 0; day < days; day += 1) {
+    for (let row = 0; row < BED_ROWS; row += 1) {
+      for (let col = 0; col < BED_COLS; col += 1) {
+        const bed = garden.beds[col + row * BED_COLS];
+        if (!bed.crop) plant(garden, bed, PLAN[row][col % 4]);
+        water(garden, bed);
+      }
+    }
+    let events = endDay(garden);
+    if (events & EVENT_GROWN) {
+      for (let row = 0; row < BED_ROWS; row += 1) {
+        for (let col = 0; col < BED_COLS; col += 1) {
+          harvest(garden, garden.beds[col + row * BED_COLS]);
+        }
+      }
+    }
+  }
   return garden;
 }

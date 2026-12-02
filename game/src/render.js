@@ -13,127 +13,87 @@ import {
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  let last = '';
+  let scale = 1;
+  let lastHud = '';
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    scale = Math.min(canvas.width / FIELD.width, canvas.height / FIELD.height);
+  }
 
   function clear() {
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PALETTE.backdrop;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const ox = (canvas.width - FIELD.width * scale) / 2;
+    const oy = (canvas.height - FIELD.height * scale) / 2;
+    ctx.setTransform(scale, 0, 0, scale, ox, oy);
   }
 
-  function bedRect(col, row) {
-    return {
-      x: PLOT.x + col * (BED + 18),
-      y: PLOT.y + row * (BED + 18),
-      w: BED,
-      h: BED,
-    };
-  }
-
-  function drawBed(rect, bed, selected) {
-    ctx.fillStyle = PALETTE.bed;
-    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    ctx.fillStyle = PALETTE.soil;
-    ctx.fillRect(rect.x + 8, rect.y + 8, rect.w - 16, rect.h - 16);
-    if (selected) {
-      ctx.strokeStyle = PALETTE.accent;
-      ctx.lineWidth = 4;
-      ctx.strokeRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4);
-    }
-  }
-
-  function drawCrop(rect, bed) {
-    if (!bed.crop) return;
-    const stage = stageOf(null, bed);
-    const crop = CROPS[bed.crop];
-    const cx = rect.x + rect.w / 2;
-    const cy = rect.y + rect.h / 2;
-    if (stage === STAGE_SEED) {
-      ctx.fillStyle = PALETTE.soilDark;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 10, 6, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (stage === STAGE_SPROUT) {
-      ctx.strokeStyle = crop.leaf;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 20);
-      ctx.lineTo(cx, cy);
-      ctx.stroke();
-    } else if (stage === STAGE_LEAF) {
-      ctx.fillStyle = crop.leaf;
-      ctx.beginPath();
-      ctx.ellipse(cx - 10, cy, 14, 8, -0.4, 0, Math.PI * 2);
-      ctx.ellipse(cx + 10, cy, 14, 8, 0.4, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (stage === STAGE_FLOWER) {
-      ctx.fillStyle = crop.color;
-      for (let i = 0; i < 5; i += 1) {
-        const a = (i / 5) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12, 8, 0, Math.PI * 2);
-        ctx.fill();
+  function drawBeds(garden, cursor) {
+    for (let row = 0; row < BED_ROWS; row += 1) {
+      for (let col = 0; col < BED_COLS; col += 1) {
+        const x = BED.pad + col * (BED_W + BED.gap);
+        const y = BED.pad + row * (BED_H + BED.gap);
+        const bed = garden.beds[col + row * BED_COLS];
+        ctx.fillStyle = bed.moisture > 0.5 ? PALETTE.soilWet : PALETTE.soil;
+        ctx.fillRect(x, y, BED_W, BED_H);
+        ctx.strokeStyle = PALETTE.bedEdge;
+        ctx.strokeRect(x + 0.5, y + 0.5, BED_W - 1, BED_H - 1);
+        if (cursor.col === col && cursor.row === row) {
+          ctx.strokeStyle = PALETTE.accent;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x + 2, y + 2, BED_W - 4, BED_H - 4);
+          ctx.lineWidth = 1;
+        }
+        if (bed.crop) drawCrop(bed, x, y);
       }
+    }
+  }
+
+  function drawCrop(bed, x, y) {
+    const stage = stageOf(bed.growth);
+    const cx = x + BED_W / 2;
+    const cy = y + BED_H / 2;
+    const crop = CROPS[bed.crop];
+    if (stage === STAGE_SEED) {
+      ctx.fillStyle = PALETTE.bedEdge;
+      ctx.fillRect(cx - 3, cy - 3, 6, 6);
+    } else if (stage === STAGE_SPROUT) {
+      ctx.fillStyle = PALETTE.sprout;
+      ctx.fillRect(cx - 2, cy - 8, 4, 12);
+    } else if (stage === STAGE_LEAF) {
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.fillRect(cx - 2, cy - 14, 4, 18);
+      ctx.fillRect(cx - 10, cy - 10, 8, 4);
+      ctx.fillRect(cx + 2, cy - 10, 8, 4);
     } else {
-      ctx.fillStyle = crop.color;
+      ctx.fillStyle = stage === STAGE_FLOWER ? PALETTE.flower : crop.color;
       ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 12, 9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = crop.leaf;
-      ctx.fillRect(cx - 3, cy - 30, 6, 18);
+      ctx.fillStyle = PALETTE.leaf;
+      ctx.fillRect(cx - 2, cy - 6, 4, 14);
     }
-  }
-
-  function panel(x, y, w, h) {
-    ctx.fillStyle = PALETTE.panel;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = PALETTE.panelDark;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-  }
-
-  function text(value, x, y, color) {
-    if (last !== value) {
-      last = value;
-    }
-    ctx.fillStyle = color || PALETTE.text;
-    ctx.font = FONT;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(value, x, y);
   }
 
   function drawHud(garden) {
-    panel(24, 24, 380, 96);
-    text(`Day ${garden.day} of ${SEASON_DAYS}`, 44, 48);
-    text(`${SEASONS[garden.seasonIndex]}`, 44, 76);
-    text(`Gold ${garden.gold}   Seeds ${garden.seeds}   Water ${garden.water}   Harvest ${garden.harvest}`, 44, 104);
-    panel(880, 24, 376, 96);
-    text('Q seed   W water   E harvest', 900, 48);
-    text('Arrows move   Enter act', 900, 76);
-    text('Space end day   S sell', 900, 104);
-  }
-
-  function drawCalendar(garden) {
-    panel(24, 600, 1232, 96);
-    const cell = 288;
-    for (let i = 0; i < SEASONS.length; i += 1) {
-      const x = 40 + i * (cell + 8);
-      ctx.fillStyle = i === garden.seasonIndex ? PALETTE.accent : PALETTE.panelDark;
-      ctx.fillRect(x, 616, cell, 64);
-      text(`${SEASONS[i]}`, x + 16, 648, i === garden.seasonIndex ? '#fff' : PALETTE.text);
+    const hud = `${SEASONS[garden.season]} day ${garden.day + 1}  gold ${garden.gold}  seeds ${garden.seeds}  water ${garden.water}`;
+    if (hud !== lastHud) {
+      lastHud = hud;
+      ctx.font = FONT;
     }
+    ctx.fillStyle = PALETTE.hud;
+    ctx.fillText(hud, BED.pad, FIELD.height - 18);
   }
 
   function draw(garden, cursor) {
+    resize();
     clear();
-    for (let row = 0; row < BED_ROWS; row += 1) {
-      for (let col = 0; col < BED_COLS; col += 1) {
-        const rect = bedRect(col, row);
-        drawBed(rect, garden.beds[row * BED_COLS + col], col === cursor.col && row === cursor.row);
-        drawCrop(rect, garden.beds[row * BED_COLS + col]);
-      }
-    }
+    drawBeds(garden, cursor);
     drawHud(garden);
-    drawCalendar(garden);
   }
 
   return { draw };
