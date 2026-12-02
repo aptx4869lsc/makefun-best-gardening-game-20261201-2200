@@ -11,37 +11,48 @@ import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
+const status = document.getElementById('status');
 const params = new URLSearchParams(window.location.search);
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') || 1);
 const shot = params.get('shot');
 
 const renderer = createRenderer(canvas);
 let garden = createGarden(seed);
-let running = true;
+let cursor = { col: 0, row: 0 };
+let tool = TOOL_SEED;
+let crop = 'radish';
 
 if (shot) {
   garden = stageShot(shot, seed);
-  running = false;
-}
+  renderer.draw(garden, cursor, tool, crop);
+  renderer.draw(garden, cursor, tool, crop);
+  window.__shotReady = true;
+} else {
+  const input = createInput(canvas);
+  let last = performance.now();
 
-function frame(now) {
-  if (running) {
-    const input = createInput(canvas, { beds: garden.beds, width: 1280, height: 720 });
-    const action = input.action;
-    if (action) {
-      if (action & 1) {
-        if (garden.tool === TOOL_SEED) plant(garden, garden.cursor, 'turnip');
-        if (garden.tool === TOOL_WATER) water(garden, garden.cursor);
-        if (garden.tool === TOOL_HARVEST) harvest(garden, garden.cursor);
-      }
-      if (action & 4) endDay(garden);
-    }
+  function frame(now) {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.25) dt = 0.25;
+    const actions = takeActions(input);
+    if (actions & ACTION_CONFIRM) useTool();
+    if (actions & ACTION_END_DAY) endDay(garden);
+    garden = step(garden, dt);
+    cursor = input.cursor;
+    tool = input.tool;
+    crop = input.crop;
+    renderer.draw(garden, cursor, tool, crop);
+    status.textContent = `day ${garden.day} gold ${garden.gold}`;
+    requestAnimationFrame(frame);
   }
-  renderer.draw(garden, garden.cursor);
-  if (!running && window.__shotReady !== undefined) {
-    window.__shotReady = true;
+
+  function useTool() {
+    const bed = garden.beds[cursor.row * 6 + cursor.col];
+    if (tool === TOOL_SEED) plant(garden, bed, crop);
+    else if (tool === TOOL_WATER) water(garden, bed);
+    else harvest(garden, bed);
   }
+
   requestAnimationFrame(frame);
 }
-
-requestAnimationFrame(frame);

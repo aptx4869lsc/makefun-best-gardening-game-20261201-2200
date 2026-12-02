@@ -4,118 +4,138 @@
 // returns what happened as bit flags, so the caller can react without the world knowing about
 // screens or sound. Nothing here allocates after createGarden returns.
 import {
-  BEDS, CROPS, DAYS_PER_SEASON, SEASON_DAYS, SEASONS,
-  START_GOLD, START_SEEDS, START_WATER, STEP, WATER_PER_CAN,
+  BED_COLS, BED_ROWS, CROPS, DAYS_PER_SEASON, DAILY_DRAIN, GROWTH_MOISTURE,
+  GROWTH_PER_DAY, OVERNIGHT_MOISTURE, SEASONS, SEASON_DAYS, START_GOLD,
+  START_SEEDS, START_WATER, STAGES, STEP, YEAR_DAYS,
 } from './config.js';
 import { createRandom } from './random.js';
 
 export const EVENT_GROWN = 1;
-export const EVENT_DRY = 2;
-export const EVENT_HARVEST = 4;
-export const EVENT_DAY = 8;
-export const EVENT_SEASON = 16;
-export const EVENT_OVER = 32;
+export const EVENT_HARVEST = 2;
+export const EVENT_OVER = 4;
 
+export const STAGE_SEED = 0;
 export const STAGE_SPROUT = 1;
 export const STAGE_LEAF = 2;
 export const STAGE_FLOWER = 3;
 export const STAGE_MATURE = 4;
 
-let bedId = 0;
+/** One bed: soil, its crop, and how far the crop has grown. */
+function createBed(col, row) {
+  return {
+    col,
+    row,
+    crop: null,
+    growth: 0,
+    moisture: 0,
+  };
+}
 
 export function createGarden(seed) {
   const random = createRandom(seed);
-  const beds = BEDS.map((bed) => ({
-    id: bedId++,
-    x: bed.x, y: bed.y, w: bed.w, h: bed.h,
-    crop: null,
-    stage: 0,
-    growth: 0,
-    moisture: 0.5,
-    daysInSoil: 0,
-  }));
+  const beds = [];
+  for (let row = 0; row < BED_ROWS; row += 1) {
+    for (let col = 0; col < BED_COLS; col += 1) {
+      beds.push(createBed(col, row));
+    }
+  }
   return {
     beds,
-    cursor: 0,
-    tool: 0,
+    day: 1,
+    seasonIndex: 0,
     gold: START_GOLD,
     seeds: START_SEEDS,
     water: START_WATER,
-    day: 1,
-    seasonIndex: 0,
-    year: 1,
+    harvested: 0,
+    score: 0,
     over: false,
     random,
-    time: 0,
   };
+}
+
+export function bedAt(garden, col, row) {
+  if (col < 0 || col >= BED_COLS || row < 0 || row >= BED_ROWS) return null;
+  return garden.beds[row * BED_COLS + col];
+}
+
+/** Plant the cursor bed's crop if the player can afford its seed. */
+export function plant(garden, bed, cropId) {
+  if (garden.over || bed.crop) return false;
+  const crop = CROPS.find((entry) => entry.id === cropId);
+  if (!crop || garden.seeds < crop.seedCost) return false;
+  bed.crop = crop.id;
+  bed.growth = 0;
+  garden.seeds -= crop.seedCost;
+  return true;
+}
+
+/** Water a bed: one can raises its moisture, and the can is spent. */
+export function water(garden, bed) {
+  if (garden.over || garden.water <= 0) return false;
+  bed.moisture = Math.min(100, bed.moisture + WATER_PER_CAN);
+  garden.water -= 1;
+  return true;
+}
+
+/** Harvest a mature crop: it pays and the bed is clear for the next planting. */
+export function harvest(garden, bed) {
+  if (garden.over || !bed.crop) return false;
+  const crop = CROPS.find((entry) => entry.id === bed.crop);
+  if (!crop || bed.growth < crop.seedTime) return false;
+  garden.gold += crop.sellPrice;
+  garden.harvested += 1;
+  garden.score += crop.sellPrice;
+  bed.crop = null;
+  bed.growth = 0;
+  return true;
 }
 
 export function setTool(garden, tool) {
   garden.tool = tool;
 }
 
-export function plant(garden, bedIndex, cropId) {
-  const bed = garden.beds[bedIndex];
-  if (!bed || bed.crop || garden.seeds <= 0) return false;
-  const crop = CROPS.find((c) => c.id === cropId);
-  if (!crop || garden.gold < crop.seedCost) return false;
-  garden.gold -= crop.seedCost;
-  garden.seeds -= 1;
-  bed.crop = crop.id;
-  bed.stage = 0;
-  bed.growth = 0;
-  bed.daysInSoil = 0;
-  bed.moisture = Math.min(1, bed.moisture + 0.2);
-  return true;
-}
-
-export function water(garden, bedIndex) {
-  const bed = garden.beds[bedIndex];
-  if (!bed || garden.water <= 0) return false;
-  garden.water -= 1;
-  bed.moisture = Math.min(1, bed.moisture + WATER_PER_CAN * 0.25);
-  return true;
-}
-
-export function harvest(garden, bedIndex) {
-  const bed = garden.beds[bedIndex];
-  if (!bed || bed.stage !== STAGE_MATURE) return false;
-  const crop = CROPS.find((c) => c.id === bed.crop);
-  garden.gold += crop.basePrice;
-  bed.crop = null;
-  bed.stage = 0;
-  bed.growth = 0;
-  bed.daysInSoil = 0;
-  return true;
-}
-
+/** The day's end: soil dries, crops grow, and the calendar moves on. */
 export function endDay(garden) {
-  garden.day += 1;
-  for (const bed of garden.beds) {
-    bed.daysInSoil += 1;
-    bed.moisture = Math.max(0, bed.moisture - 0.18);
-    if (!bed.crop) continue;
-    const crop = CROPS.find((c) => c.id === bed.crop);
-    const watered = bed.moisture > 0.35;
-    if (watered) {
-      bed.growth += 1;
-      bed.stage = Math.min(STAGE_MATURE, Math.floor(bed.growth / (crop.growDays / 4)) + 1);
-    } else if (bed.daysInSoil - bed.growth > 2) {
-      bed.crop = null;
-      bed.stage = 0;
-      bed.growth = 0;
-      bed.daysInSoil = 0;
+  if (garden.over) return 0;
+  let events = 0;
+  for (let i = 0; i < garden.beds.length; i += 1) {
+    const bed = garden.beds[i];
+    bed.moisture = Math.max(0, bed.moisture * OVERNIGHT_MOISTURE - DAILY_DRAIN);
+    if (bed.crop && bed.moisture >= GROWTH_MOISTURE) {
+      bed.growth += GROWTH_PER_DAY;
+      if (bed.growth >= cropTime(bed.crop)) events |= EVENT_GROWN;
     }
   }
-  if (garden.day > SEASON_DAYS) {
+  garden.day += 1;
+  if (garden.day > DAYS_PER_SEASON) {
     garden.day = 1;
     garden.seasonIndex = (garden.seasonIndex + 1) % SEASONS.length;
-    if (garden.seasonIndex === 0) garden.year += 1;
+    if (garden.seasonIndex === 0) garden.year = (garden.year || 1) + 1;
   }
-  return 0;
+  if (garden.day >= YEAR_DAYS && garden.seasonIndex === 3) garden.over = true;
+  return events;
 }
 
+function cropTime(cropId) {
+  const crop = CROPS.find((entry) => entry.id === cropId);
+  return crop ? crop.seedTime : Infinity;
+}
+
+/** The stage a crop has reached: five stages spread over its growing time. */
+export function stageOf(bed) {
+  if (!bed.crop) return -1;
+  const total = cropTime(bed.crop);
+  const fraction = Math.min(1, bed.growth / total);
+  return Math.min(STAGES - 1, Math.floor(fraction * STAGES));
+}
+
+/** Advance the garden by one fixed step; the day only turns at midnight. */
 export function step(garden, dt) {
-  garden.time += dt;
+  if (garden.over) return EVENT_OVER;
+  garden.seconds = (garden.seconds || 0) + dt;
+  if (garden.seconds >= 1) {
+    garden.seconds -= 1;
+    return endDay(garden);
+  }
   return 0;
 }

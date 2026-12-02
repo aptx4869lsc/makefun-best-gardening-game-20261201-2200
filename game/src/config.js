@@ -10,52 +10,106 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const SEASON_DAYS = 6;
 export const DAYS_PER_SEASON = SEASON_DAYS * 4;
 
-export const START_GOLD = 40;
-export const START_SEEDS = 12;
-export const START_WATER = 6;
-export const WATER_PER_CAN = 3;
-export const CAN_PRICE = 4;
-export const SELL_PRICE = 2;
+/** How many days a whole year lasts: four seasons of six days. */
+export const YEAR_DAYS = SEASON_DAYS * 4;
 
-export const BEDS = [
-  { x: 96, y: 168, w: 208, h: 128 },
-  { x: 336, y: 168, w: 208, h: 128 },
-  { x: 576, y: 168, w: 208, h: 128 },
-  { x: 816, y: 168, w: 208, h: 128 },
-  { x: 96, y: 336, w: 208, h: 128 },
-  { x: 336, y: 336, w: 208, h: 128 },
-  { x: 576, y: 336, w: 208, h: 128 },
-  { x: 816, y: 336, w: 208, h: 128 },
-];
+/** Beds are laid out in this many rows and columns across the field's playable area. */
+export const BED_COLS = 6;
+export const BED_ROWS = 3;
 
-export const CROPS = [
-  { id: 'turnip', name: 'Turnip', seedCost: 1, growDays: 3, waterNeed: 1, basePrice: 3, colour: '#c9a227' },
-  { id: 'bean', name: 'Bean', seedCost: 2, growDays: 5, waterNeed: 2, basePrice: 7, colour: '#7fae4a' },
-  { id: 'melon', name: 'Melon', seedCost: 4, growDays: 8, waterNeed: 3, basePrice: 14, colour: '#d97b4a' },
-];
-
-export const STAGES = ['seed', 'sprout', 'leaf', 'flower', 'mature'];
-export const STAGE_SPROUT = 1;
-export const STAGE_LEAF = 2;
-export const STAGE_FLOWER = 3;
-export const STAGE_MATURE = 4;
-
-export const PALETTE = {
-  sky: '#8fb3a4',
-  soil: '#5a4634',
-  soilWet: '#3d2f23',
-  bed: '#8a6a4a',
-  bedEdge: '#6b5138',
-  leaf: '#5f8f3c',
-  leafDark: '#3f6b28',
-  flower: '#e0b64a',
-  accent: '#d97b4a',
-  ink: '#22302a',
-  paper: '#f3ead7',
-  panel: '#2c3a33',
-  panelEdge: '#42584c',
-  water: '#4a90c4',
-  gold: '#e0b64a',
+/** The playable garden area, inside the HUD margin. */
+export const PLOT = {
+  x: 96,
+  y: 128,
+  width: 1088,
+  height: 480,
 };
 
-export const FONT = '16px "Trebuchet MS", "Segoe UI", sans-serif';
+export const BED = {
+  width: 176,
+  height: 140,
+  gapX: 16,
+  gapY: 20,
+};
+
+/** Starting wealth: enough to plant a little and feel the first harvest. */
+export const START_GOLD = 40;
+export const START_SEEDS = 6;
+export const START_WATER = 12;
+
+/** A full watering can refills the soil of one bed to this moisture. */
+export const WATER_PER_CAN = 100;
+
+/** Soil moisture a bed keeps overnight, as a fraction: water carries between days. */
+export const OVERNIGHT_MOISTURE = 0.72;
+
+/** Moisture a bed loses per in-game day when it is not watered. */
+export const DAILY_DRAIN = 26;
+
+/** Growth a crop gains per day while its bed is moist enough. */
+export const GROWTH_PER_DAY = 1;
+
+/** A crop needs this much moisture to keep growing. */
+export const GROWTH_MOISTURE = 22;
+
+/** Crops pay off on different schedules: quick greens, then roots, then the long keepers. */
+export const CROPS = [
+  {
+    id: 'radish',
+    name: 'Radish',
+    seedCost: 2,
+    seedTime: 3,
+    sellPrice: 9,
+    colour: '#d94f4f',
+    leaf: '#6fae4f',
+  },
+  {
+    id: 'lettuce',
+    name: 'Lettuce',
+    seedCost: 3,
+    seedTime: 5,
+    sellPrice: 14,
+    colour: '#8fce6a',
+    leaf: '#4f8f3f',
+  },
+  {
+    id: 'carrot',
+    name: 'Carrot',
+    seedCost: 4,
+    seedTime: 7,
+    sellPrice: 22,
+    colour: '#e08a2f',
+    leaf: '#5f9a3f',
+  },
+  {
+    id: 'pumpkin',
+    name: 'Pumpkin',
+    seedCost: 7,
+    seedTime: 11,
+    sellPrice: 40,
+    colour: '#e2762f',
+    leaf: '#4f7a35',
+  },
+];
+
+export const STAGES = 5;
+
+/** Five named stages: seed, sprout, leaf, flower, mature. */
+export const STAGE_NAMES = ['seed', 'sprout', 'leaf', 'flower', 'mature'];
+
+export const FONT = '14px "Segoe UI", system-ui, sans-serif';
+
+export const PALETTE = {
+  sky: '#8fb6c9',
+  soil: '#5a3b28',
+  soilWet: '#3a2418',
+  bed: '#8a6a4a',
+  bedEdge: '#6a4f34',
+  grass: '#6f9a5a',
+  panel: '#f4ead6',
+  panelEdge: '#c9b48c',
+  ink: '#3a2c1c',
+  gold: '#c9a227',
+  water: '#3f7fae',
+  text: '#f4ead6',
+};

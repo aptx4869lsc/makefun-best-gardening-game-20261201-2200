@@ -22,26 +22,21 @@ const types = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
 };
 
 createServer((request, response) => {
-  const path = normalize(join(root, decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname))));
-  if (!path.startsWith(root + sep) && path !== root) {
-    response.writeHead(403).end('forbidden');
+  const path = normalize(decodeURIComponent(request.url || '/'));
+  const filePath = resolve(root, '.' + path);
+  if (!filePath.startsWith(root + sep) && filePath !== root) {
+    response.writeHead(403).end();
     return;
   }
   try {
-    const stats = statSync(path);
-    if (!stats.isFile()) {
-      response.writeHead(404).end('not found');
-      return;
-    }
-    response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
-    createReadStream(path).pipe(response);
+    const stats = statSync(filePath);
+    if (!stats.isFile()) throw new Error('not a file');
+    response.writeHead(200, { 'Content-Type': types[extname(filePath)] || 'application/octet-stream' });
+    createReadStream(filePath).pipe(response);
   } catch {
-    response.writeHead(404).end('not found');
+    response.writeHead(404).end();
   }
-}).listen(port, () => {
-  process.stdout.write(`serving game/ at http://localhost:${port}\n`);
-});
+}).listen(port);
