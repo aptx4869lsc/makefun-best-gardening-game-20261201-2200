@@ -13,50 +13,106 @@ import {
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  let lastGold = -1;
-  let lastDay = -1;
+  let scale = 1;
 
-  function scale() {
-    const s = Math.min(canvas.width / FIELD.width, canvas.height / FIELD.height);
-    return { s, ox: (canvas.width - FIELD.width * s) / 2, oy: (canvas.height - FIELD.height * s) / 2 };
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    scale = Math.min(canvas.width / FIELD.width, canvas.height / FIELD.height);
   }
+  window.addEventListener('resize', resize);
+  resize();
 
   function draw(garden, screen) {
-    const { s, ox, oy } = scale();
-    ctx.setTransform(s, 0, 0, s, ox, oy);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PALETTE.sky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const ox = (canvas.width - FIELD.width * scale) / 2;
+    const oy = (canvas.height - FIELD.height * scale) / 2;
+    ctx.setTransform(scale, 0, 0, scale, ox, oy);
+
+    ctx.fillStyle = PALETTE.grass;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
 
-    for (let row = 0; row < BED_ROWS; row++) {
-      for (let col = 0; col < BED_COLS; col++) {
-        const x = 80 + col * PLOT;
-        const y = 90 + row * PLOT;
+    for (let row = 0; row < BED_ROWS; row += 1) {
+      for (let col = 0; col < BED_COLS; col += 1) {
+        const x = PLOT.x + col * BED;
+        const y = PLOT.y + row * BED;
+        ctx.fillStyle = PALETTE.bed;
+        ctx.fillRect(x, y, BED - 6, BED - 6);
+        ctx.fillStyle = PALETTE.bedEdge;
+        ctx.fillRect(x, y, BED - 6, 4);
+      }
+    }
+
+    for (let row = 0; row < BED_ROWS; row += 1) {
+      for (let col = 0; col < BED_COLS; col += 1) {
         const bed = garden.beds[col + row * BED_COLS];
-        ctx.fillStyle = bed && bed.moisture > 2 ? PALETTE.soilWet : PALETTE.soil;
-        ctx.fillRect(x, y, BED, BED);
-        ctx.strokeStyle = PALETTE.bedEdge;
-        ctx.strokeRect(x + 0.5, y + 0.5, BED - 1, BED - 1);
-        if (bed && bed.crop) {
-          const stage = stageOf(bed);
-          ctx.fillStyle = bed.crop.colour;
-          const r = 8 + stage * 6;
-          ctx.beginPath();
-          ctx.arc(x + BED / 2, y + BED / 2, r, 0, Math.PI * 2);
-          ctx.fill();
+        const x = PLOT.x + col * BED + 6;
+        const y = PLOT.y + row * BED + 6;
+        const stage = stageOf(bed);
+        if (bed.crop) {
+          ctx.fillStyle = bed.moisture > 0.35 ? PALETTE.soilWet : PALETTE.soil;
+          ctx.fillRect(x, y, BED - 18, BED - 18);
+          const color = CROPS[bed.crop].color;
+          if (stage === STAGE_SEED) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x + 42, y + 42, 5, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (stage === STAGE_SPROUT) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x + 40, y + 30, 4, 24);
+          } else if (stage === STAGE_LEAF) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x + 42, y + 42, 14, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (stage === STAGE_FLOWER) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x + 42, y + 34, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = PALETTE.accent;
+            ctx.beginPath();
+            ctx.arc(x + 42, y + 34, 4, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x + 42, y + 42, 20, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
     }
 
+    const cursor = garden.cursor;
+    const cc = cursor % BED_COLS;
+    const cr = Math.floor(cursor / BED_COLS);
+    ctx.strokeStyle = PALETTE.accent;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(PLOT.x + cc * BED + 3, PLOT.y + cr * BED + 3, BED - 12, BED - 12);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PALETTE.panel;
+    ctx.fillRect(0, canvas.height - 44, canvas.width, 44);
     ctx.fillStyle = PALETTE.text;
     ctx.font = FONT;
-    ctx.fillText(`${SEASONS[garden.season]} ${garden.day + 1}/${SEASON_DAYS}  year ${garden.year}`, 20, 30);
-    if (garden.gold !== lastGold) {
-      ctx.fillText(`gold ${garden.gold}   seeds ${garden.seeds}   water ${garden.water}`, 20, 640);
-      lastGold = garden.gold;
-    }
-    if (garden.day !== lastDay) {
-      ctx.fillText(`day ${garden.day + 1}`, 20, 660);
-      lastDay = garden.day;
+    const season = SEASONS[garden.season];
+    const line = `${season} ${garden.seasonDay + 1}/${SEASON_DAYS}  day ${garden.day + 1}  gold ${garden.gold}  seeds ${garden.seeds}  water ${garden.water}`;
+    ctx.fillText(line, 16, canvas.height - 16);
+    if (screen === 'title') {
+      ctx.fillStyle = PALETTE.panel;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = '48px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Hearthfield', canvas.width / 2, canvas.height / 2 - 20);
+      ctx.font = FONT;
+      ctx.fillText('arrows move  Q tool  E end day  Enter act', canvas.width / 2, canvas.height / 2 + 30);
+      ctx.textAlign = 'left';
     }
   }
 

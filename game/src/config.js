@@ -11,19 +11,10 @@ export const SEASON_DAYS = 6;
 export const DAYS_PER_SEASON = SEASON_DAYS * 4;
 export const YEAR_DAYS = SEASON_DAYS * 4 * 4;
 
-export const BED_COLS = 6;
-export const BED_ROWS = 4;
+export const BED_COLS = 8;
+export const BED_ROWS = 5;
 export const BED = 96;
-export const PLOT = 118;
-
-export const START_GOLD = 40;
-export const START_SEEDS = 12;
-export const START_WATER = 20;
-
-export const DAILY_DRAIN = 2;
-export const OVERNIGHT_MOISTURE = 3;
-export const GROWTH_MOISTURE = 4;
-export const GROWTH_PER_DAY = 1;
+export const PLOT = { x: 160, y: 120 };
 
 export const STAGES = 5;
 export const STAGE_SEED = 0;
@@ -33,23 +24,31 @@ export const STAGE_FLOWER = 3;
 export const STAGE_MATURE = 4;
 export const STAGE_NAMES = ['seed', 'sprout', 'leaf', 'flower', 'mature'];
 
+export const GROWTH_PER_DAY = 1;
+export const GROWTH_MOISTURE = 0.35;
+export const OVERNIGHT_MOISTURE = 0.12;
+export const DAILY_DRAIN = 0.08;
+
 export const CROPS = {
-  carrot: { seed: 1, water: 2, days: 6, price: 8, colour: '#e08a2b' },
-  cabbage: { seed: 2, water: 3, days: 9, price: 14, colour: '#7fbf5f' },
-  wheat: { seed: 1, water: 1, days: 5, price: 5, colour: '#d8c27a' },
-  pumpkin: { seed: 3, water: 4, days: 12, price: 24, colour: '#d97a2b' },
+  carrot: { name: 'Carrot', days: 4, price: 6, color: '#e08a3c' },
+  lettuce: { name: 'Lettuce', days: 3, price: 4, color: '#7fbf6a' },
+  tomato: { name: 'Tomato', days: 5, price: 9, color: '#d94f4f' },
+  pumpkin: { name: 'Pumpkin', days: 7, price: 14, color: '#e6a23c' },
 };
 
-export const FONT = '16px monospace';
+export const START_GOLD = 20;
+export const START_SEEDS = 6;
+export const START_WATER = 10;
 
+export const FONT = '16px system-ui, sans-serif';
 export const PALETTE = {
-  sky: '#1d2a22',
-  soil: '#4a3526',
-  soilWet: '#33251a',
-  bed: '#6b4a2f',
-  bedEdge: '#8a6440',
-  grass: '#2f4a33',
-  text: '#e8e2d0',
-  panel: '#10160f',
-  gold: '#e5c46a',
+  soil: '#5a4634',
+  soilWet: '#3d2f24',
+  bed: '#6b5642',
+  bedEdge: '#4a3a2c',
+  grass: '#3f5d3a',
+  sky: '#8fb7c9',
+  text: '#f2ead9',
+  panel: '#1f2a24',
+  accent: '#e0b34a',
 };

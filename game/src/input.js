@@ -10,40 +10,47 @@ export const TOOL_SEED = 0;
 export const TOOL_WATER = 1;
 export const TOOL_HARVEST = 2;
 
-const KEY_TOOL = { '1': TOOL_SEED, '2': TOOL_WATER, '3': TOOL_HARVEST };
+export function createInput(canvas) {
+  const keys = new Set();
+  const queue = [];
+  const state = { cursor: 0, tool: TOOL_SEED, actions: 0 };
 
-export function createInput(target) {
-  const state = {
-    left: false, right: false, up: false, down: false,
-    actions: 0, cursor: [0, 0], pointer: null,
+  function onKeyDown(event) {
+    if (event.repeat) return;
+    keys.add(event.code);
+    if (event.code === 'Enter') queue.push(ACTION_CONFIRM);
+    if (event.code === 'KeyQ') queue.push(ACTION_TOOL);
+    if (event.code === 'KeyE') queue.push(ACTION_END_DAY);
+    if (event.code === 'KeyS') queue.push(ACTION_SELL);
+  }
+  function onKeyUp(event) {
+    keys.delete(event.code);
+  }
+  function onPointer(event) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 1280;
+    const y = ((event.clientY - rect.top) / rect.height) * 720;
+    const col = Math.floor((x - 160) / 96);
+    const row = Math.floor((y - 120) / 96);
+    if (col >= 0 && row >= 0 && col < 8 && row < 5) state.cursor = col + row * 8;
+    queue.push(ACTION_CONFIRM);
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('pointerdown', onPointer);
+
+  return {
+    state,
+    take() {
+      let actions = 0;
+      while (queue.length) actions |= queue.shift();
+      return actions;
+    },
+    dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      canvas.removeEventListener('pointerdown', onPointer);
+    },
   };
-  function onKeyDown(e) {
-    switch (e.key) {
-      case 'ArrowLeft': case 'a': case 'A': state.left = true; break;
-      case 'ArrowRight': case 'd': case 'D': state.right = true; break;
-      case 'ArrowUp': case 'w': case 'W': state.up = true; break;
-      case 'ArrowDown': case 's': case 'S': state.down = true; break;
-      case 'Enter': case ' ': state.actions |= ACTION_CONFIRM; break;
-      case 'e': case 'E': state.actions |= ACTION_END_DAY; break;
-      case '1': case '2': case '3':
-        state.actions |= ACTION_TOOL;
-        state.toolKey = KEY_TOOL[e.key];
-        break;
-      default: return;
-    }
-    e.preventDefault();
-  }
-  function onKeyUp(e) {
-    switch (e.key) {
-      case 'ArrowLeft': case 'a': case 'A': state.left = false; break;
-      case 'ArrowRight': case 'd': case 'D': state.right = false; break;
-      case 'ArrowUp': case 'w': case 'W': state.up = false; break;
-      case 'ArrowDown': case 's': case 'S': state.down = false; break;
-      default: return;
-    }
-    e.preventDefault();
-  }
-  target.addEventListener('keydown', onKeyDown);
-  target.addEventListener('keyup', onKeyUp);
-  return state;
 }

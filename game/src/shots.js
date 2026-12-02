@@ -12,17 +12,25 @@ const END_DAYS = 24;
 
 export function stageShot(name, seed) {
   const garden = createGarden(seed);
-  const days = name === 'start' ? START_DAYS : name === 'play' ? PLAY_DAYS : END_DAYS;
-  for (let day = 0; day < days; day++) {
-    for (let row = 0; row < BED_ROWS; row++) {
-      for (let col = 0; col < BED_COLS; col++) {
+  const crop = 'carrot';
+  let days = 0;
+  if (name === 'start') days = START_DAYS;
+  else if (name === 'play') days = PLAY_DAYS;
+  else days = END_DAYS;
+
+  for (let d = 0; d < days; d += 1) {
+    for (let row = 0; row < BED_ROWS; row += 1) {
+      for (let col = 0; col < BED_COLS; col += 1) {
         const bed = garden.beds[col + row * BED_COLS];
-        if (!bed.crop && garden.seeds > 0) {
-          const crop = CROPS.carrot;
+        if (!bed.crop && garden.seeds > 0 && (col + row) % 2 === 0) {
           plant(garden, col, row, crop);
         }
-        if (bed.crop && bed.moisture < 4) water(garden, col, row);
-        if (bed.crop && bed.stage === 4) harvest(garden, col, row);
+        if (bed.crop && bed.moisture < 0.4 && garden.water > 0) {
+          water(garden, col, row);
+        }
+        if (bed.stage === 4) {
+          harvest(garden, col, row);
+        }
       }
     }
     endDay(garden);
